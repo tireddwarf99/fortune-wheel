@@ -1,0 +1,88 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #0D0F1A;
+  color: #F0EEF8;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50%       { transform: scale(1.15); }
+}
+
+::-webkit-scrollbar        { width: 6px; }
+::-webkit-scrollbar-track  { background: #0D0F1A; }
+::-webkit-scrollbar-thumb  { background: #2A2D45; border-radius: 3px; }
+
+button:hover:not(:disabled) { filter: brightness(1.15); }
+
+/* ── Ползунок (range input) ──────────────────────────────────────────────── */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: #2A2D45;
+  outline: none;
+  cursor: pointer;
+  /* заполнение через CSS custom property --val, задаётся инлайном */
+  background: linear-gradient(
+    to right,
+    #6C3FC5 0%,
+    #E84393 var(--val, 0%),
+    #2A2D45 var(--val, 0%),
+    #2A2D45 100%
+  );
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #F5C542;
+  border: 3px solid #0D0F1A;
+  box-shadow: 0 0 8px rgba(245, 197, 66, 0.6);
+  cursor: grab;
+  transition: transform .15s, box-shadow .15s;
+}
+
+input[type="range"]::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.2);
+  box-shadow: 0 0 14px rgba(245, 197, 66, 0.9);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #F5C542;
+  border: 3px solid #0D0F1A;
+  box-shadow: 0 0 8px rgba(245, 197, 66, 0.6);
+  cursor: grab;
+  transition: transform .15s;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 4px;
+  background: #2A2D45;
+}
+
+/* ── Скрываем стрелки у числового поля (TimeControl) ────────────────────── */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
