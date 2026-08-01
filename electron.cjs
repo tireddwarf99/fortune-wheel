@@ -9,6 +9,13 @@ try {
   if (autoUpdater) {
     autoUpdater.autoDownload = true
     autoUpdater.autoInstallOnAppQuit = true
+    // Выводим логи обновлений в консоль для диагностики
+    autoUpdater.logger = {
+      info:  (...a) => console.log('[updater]', ...a),
+      warn:  (...a) => console.warn('[updater]', ...a),
+      error: (...a) => console.error('[updater]', ...a),
+      debug: (...a) => console.log('[updater:debug]', ...a),
+    }
   }
 } catch (e) {
   console.error('[electron.cjs] electron-updater load error:', e)
@@ -119,11 +126,20 @@ ipcMain.handle('updater:check', async () => {
     return { status: 'error', message: 'Модуль автообновлений недоступен' }
   }
   try {
+    // checkForUpdates() запускает проверку и возвращает UpdateCheckResult.
+    // Реальный результат (available / not-available / error) приходит
+    // через события updater:status, которые слушает UpdateNotifier.
     const result = await autoUpdater.checkForUpdates()
-    return { status: 'ok', version: result?.updateInfo?.version }
+    const version = result?.updateInfo?.version ?? null
+    return { status: 'ok', version }
   } catch (e) {
-    console.error('[updater:check] error:', e)
-    return { status: 'error', message: e.message }
+    console.error('[updater:check] error:', e.message)
+    // Упрощаем технические сообщения для отображения пользователю
+    let msg = e.message || 'Неизвестная ошибка'
+    if (msg.includes('404') || msg.includes('Cannot find latest'))  msg = 'Файл latest.yml не найден в релизе GitHub'
+    if (msg.includes('ENOTFOUND') || msg.includes('ETIMEDOUT'))    msg = 'Нет подключения к интернету'
+    if (msg.includes('HttpError') && msg.includes('403'))          msg = 'Нет доступа к репозиторию (403)'
+    return { status: 'error', message: msg, raw: e.message }
   }
 })
 

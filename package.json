@@ -1,6 +1,6 @@
 {
   "name": "fortune-wheel",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Колесо Фортуны 1488",
   "main": "electron.cjs",
   "repository": {

@@ -103,8 +103,8 @@ export default function UpdateNotifier() {
       )}
 
       {status.state === "error" && (
-        <span style={{ color: PINK }} title={status.message}>
-          Ошибка проверки
+        <span style={{ color: PINK, maxWidth: 220, wordBreak: "break-word", fontSize: 12 }}>
+          ⚠ {status.message || "Ошибка проверки"}
         </span>
       )}
 
