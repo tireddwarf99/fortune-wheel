@@ -2,7 +2,7 @@ import { useState, useEffect } from "react"
 import { SURFACE, BORDER, GOLD, PURPLE, PINK, TEXT, MUTED } from "../theme"
 
 export default function UpdateNotifier() {
-  const [version, setVersion] = useState("v1.3.0")
+  const [version, setVersion] = useState("v1.3.2")
   const [status, setStatus] = useState({ state: "idle" }) // idle, checking, available, downloading, downloaded, not-available, error, dev
   const isElectron = typeof window !== "undefined" && !!window.electronUpdater
 
