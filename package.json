@@ -14,21 +14,23 @@
     "release": "vite build && electron-builder --publish always"
   },
   "dependencies": {
-    "electron-updater": "^6.3.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "electron-updater": "^6.3.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^29.1.0",
     "electron-builder": "^24.13.3",
     "png-to-ico": "^3.0.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
     "vite": "~5.4.11"
   },
   "build": {
     "appId": "com.fortune.wheel",
     "productName": "Fortune Wheel",
     "icon": "build/icon.ico",
+    "asar": true,
+    "compression": "maximum",
     "publish": [
       {
         "provider": "github",
@@ -45,12 +47,22 @@
       "electron.cjs",
       "preload.cjs",
       "src/assets/**/*",
-      "node_modules/**/*"
+      "!node_modules/.cache/**/*",
+      "!**/*.{md,txt,map}",
+      "!**/test/**",
+      "!**/tests/**",
+      "!**/__tests__/**"
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
       ],
       "icon": "build/icon.ico"
     },
@@ -58,7 +70,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "compression": "lzma"
     }
   }
 }
