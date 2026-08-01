@@ -1,12 +1,18 @@
 const { app, BrowserWindow, nativeImage, ipcMain, shell } = require('electron')
-const { autoUpdater } = require('electron-updater')
 const path = require('path')
 const fs   = require('fs')
 const os   = require('os')
 
-// Настройка автообновлений
-autoUpdater.autoDownload = true
-autoUpdater.autoInstallOnAppQuit = true
+let autoUpdater = null
+try {
+  autoUpdater = require('electron-updater').autoUpdater
+  if (autoUpdater) {
+    autoUpdater.autoDownload = true
+    autoUpdater.autoInstallOnAppQuit = true
+  }
+} catch (e) {
+  console.error('[electron.cjs] electron-updater load error:', e)
+}
 
 // ─── Путь к файлу данных ──────────────────────────────────────────────────────
 // Данные хранятся в C:\Users\<user>\Documents\fortune wheel 1488\
@@ -109,6 +115,9 @@ ipcMain.handle('updater:check', async () => {
   if (!app.isPackaged) {
     return { status: 'dev', message: 'Автообновление работает только в собранной версии приложения' }
   }
+  if (!autoUpdater) {
+    return { status: 'error', message: 'Модуль автообновлений недоступен' }
+  }
   try {
     const result = await autoUpdater.checkForUpdates()
     return { status: 'ok', version: result?.updateInfo?.version }
@@ -119,7 +128,7 @@ ipcMain.handle('updater:check', async () => {
 })
 
 ipcMain.handle('updater:quit-and-install', () => {
-  autoUpdater.quitAndInstall()
+  autoUpdater?.quitAndInstall()
 })
 
 ipcMain.handle('open-external-url', (_event, url) => {
@@ -152,42 +161,44 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'))
 
   // События автообновления
-  autoUpdater.on('checking-for-update', () => {
-    mainWindow?.webContents.send('updater:status', { state: 'checking' })
-  })
-
-  autoUpdater.on('update-available', (info) => {
-    mainWindow?.webContents.send('updater:status', {
-      state: 'available',
-      version: info.version,
-      releaseNotes: info.releaseNotes,
+  if (autoUpdater) {
+    autoUpdater.on('checking-for-update', () => {
+      mainWindow?.webContents.send('updater:status', { state: 'checking' })
     })
-  })
 
-  autoUpdater.on('update-not-available', () => {
-    mainWindow?.webContents.send('updater:status', { state: 'not-available' })
-  })
-
-  autoUpdater.on('download-progress', (progress) => {
-    mainWindow?.webContents.send('updater:status', {
-      state: 'downloading',
-      percent: Math.round(progress.percent),
+    autoUpdater.on('update-available', (info) => {
+      mainWindow?.webContents.send('updater:status', {
+        state: 'available',
+        version: info.version,
+        releaseNotes: info.releaseNotes,
+      })
     })
-  })
 
-  autoUpdater.on('update-downloaded', (info) => {
-    mainWindow?.webContents.send('updater:status', {
-      state: 'downloaded',
-      version: info.version,
+    autoUpdater.on('update-not-available', () => {
+      mainWindow?.webContents.send('updater:status', { state: 'not-available' })
     })
-  })
 
-  autoUpdater.on('error', (err) => {
-    mainWindow?.webContents.send('updater:status', {
-      state: 'error',
-      message: err.message,
+    autoUpdater.on('download-progress', (progress) => {
+      mainWindow?.webContents.send('updater:status', {
+        state: 'downloading',
+        percent: Math.round(progress.percent),
+      })
     })
-  })
+
+    autoUpdater.on('update-downloaded', (info) => {
+      mainWindow?.webContents.send('updater:status', {
+        state: 'downloaded',
+        version: info.version,
+      })
+    })
+
+    autoUpdater.on('error', (err) => {
+      mainWindow?.webContents.send('updater:status', {
+        state: 'error',
+        message: err.message,
+      })
+    })
+  }
 }
 
 app.whenReady().then(() => {
@@ -195,7 +206,7 @@ app.whenReady().then(() => {
   createWindow()
 
   // Автоматическая проверка обновлений при старте упакованного приложения
-  if (app.isPackaged) {
+  if (app.isPackaged && autoUpdater) {
     setTimeout(() => {
       autoUpdater.checkForUpdatesAndNotify().catch((err) => {
         console.error('[autoUpdater] Initial check error:', err)

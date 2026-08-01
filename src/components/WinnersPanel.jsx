@@ -25,7 +25,7 @@ export default function WinnersPanel({ winners, onClear, onMoveToBacklog, onMove
           onCancel={() => setConfirmClear(false)}
         />
       )}
-      {confirmMoveAll && (
+      {confirmMoveAll && onMoveAllToBacklog && (
         <ConfirmModal
           message="Перенести всех победителей в бэклог?"
           onConfirm={() => { onMoveAllToBacklog(); setConfirmMoveAll(false) }}
@@ -39,20 +39,22 @@ export default function WinnersPanel({ winners, onClear, onMoveToBacklog, onMove
           <div style={{ display: "flex", gap: 6 }}>
             {winners.length > 0 && (
               <>
-                <button
-                  onClick={() => setConfirmMoveAll(true)}
-                  title="Перенести всех в бэклог"
-                  style={{
-                    background: "transparent", border: `1px solid ${PURPLE}`,
-                    borderRadius: 6, color: PURPLE, fontSize: 11,
-                    padding: "3px 8px", cursor: "pointer",
-                    transition: "all 0.2s",
-                  }}
-                  onMouseEnter={e => { e.currentTarget.style.background = `rgba(108,63,197,0.15)` }}
-                  onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
-                >
-                  Все → 📋
-                </button>
+                {onMoveAllToBacklog && (
+                  <button
+                    onClick={() => setConfirmMoveAll(true)}
+                    title="Перенести всех в бэклог"
+                    style={{
+                      background: "transparent", border: `1px solid ${PURPLE}`,
+                      borderRadius: 6, color: PURPLE, fontSize: 11,
+                      padding: "3px 8px", cursor: "pointer",
+                      transition: "all 0.2s",
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.background = `rgba(108,63,197,0.15)` }}
+                    onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
+                  >
+                    Все → 📋
+                  </button>
+                )}
                 <button
                   onClick={() => setConfirmClear(true)}
                   style={{ background: "transparent", border: "none", color: MUTED, fontSize: 12, cursor: "pointer" }}
@@ -90,26 +92,28 @@ export default function WinnersPanel({ winners, onClear, onMoveToBacklog, onMove
                 <span style={{ color: i === 0 ? GOLD : TEXT, fontWeight: 700, fontSize: 14, wordBreak: "break-word", flex: 1 }}>
                   {w.name}
                 </span>
-                <button
-                  onClick={() => onMoveToBacklog(i)}
-                  title="Перенести в бэклог"
-                  style={{
-                    background: "transparent",
-                    border: `1px solid ${PURPLE}`,
-                    borderRadius: 6,
-                    color: PURPLE,
-                    fontSize: 11,
-                    padding: "2px 7px",
-                    cursor: "pointer",
-                    whiteSpace: "nowrap",
-                    opacity: hoveredIdx === i ? 1 : 0.5,
-                    transition: "opacity 0.2s, background 0.2s",
-                  }}
-                  onMouseEnter={e => { e.currentTarget.style.background = `rgba(108,63,197,0.2)`; e.currentTarget.style.opacity = "1" }}
-                  onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.opacity = hoveredIdx === i ? "1" : "0.5" }}
-                >
-                  → 📋
-                </button>
+                {onMoveToBacklog && (
+                  <button
+                    onClick={() => onMoveToBacklog(i)}
+                    title="Перенести в бэклог"
+                    style={{
+                      background: "transparent",
+                      border: `1px solid ${PURPLE}`,
+                      borderRadius: 6,
+                      color: PURPLE,
+                      fontSize: 11,
+                      padding: "2px 7px",
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                      opacity: hoveredIdx === i ? 1 : 0.5,
+                      transition: "opacity 0.2s, background 0.2s",
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.background = `rgba(108,63,197,0.2)`; e.currentTarget.style.opacity = "1" }}
+                    onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.opacity = hoveredIdx === i ? "1" : "0.5" }}
+                  >
+                    → 📋
+                  </button>
+                )}
               </div>
               <div style={{ color: MUTED, fontSize: 11 }}>{formatDate(w.date)}</div>
             </div>

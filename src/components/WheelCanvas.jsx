@@ -284,7 +284,7 @@ const WheelCanvas = forwardRef(function WheelCanvas({ items, rotation }, ref) {
     }
     mq.addEventListener("change", handler)
     return () => mq.removeEventListener("change", handler)
-  })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Рисуем при смене items / rotation / offscreen
   useEffect(() => {
