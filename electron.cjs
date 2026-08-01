@@ -7,7 +7,7 @@ let autoUpdater = null
 try {
   autoUpdater = require('electron-updater').autoUpdater
   if (autoUpdater) {
-    autoUpdater.autoDownload = true
+    autoUpdater.autoDownload = false
     autoUpdater.autoInstallOnAppQuit = true
     // Выводим логи обновлений в консоль для диагностики
     autoUpdater.logger = {
@@ -143,6 +143,18 @@ ipcMain.handle('updater:check', async () => {
   }
 })
 
+ipcMain.handle('updater:download', async () => {
+  if (!app.isPackaged || !autoUpdater) {
+    return { status: 'error', message: 'Недоступно' }
+  }
+  try {
+    await autoUpdater.downloadUpdate()
+    return { status: 'ok' }
+  } catch (e) {
+    return { status: 'error', message: e.message }
+  }
+})
+
 ipcMain.handle('updater:quit-and-install', () => {
   autoUpdater?.quitAndInstall()
 })
@@ -221,14 +233,7 @@ app.whenReady().then(() => {
   migrateOldData()
   createWindow()
 
-  // Автоматическая проверка обновлений при старте упакованного приложения
-  if (app.isPackaged && autoUpdater) {
-    setTimeout(() => {
-      autoUpdater.checkForUpdatesAndNotify().catch((err) => {
-        console.error('[autoUpdater] Initial check error:', err)
-      })
-    }, 3000)
-  }
+  // Автоматическая загрузка обновлений отключена — пользователь проверяет вручную
 })
 
 app.on('window-all-closed', () => {

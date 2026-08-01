@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('electronStorage', {
 contextBridge.exposeInMainWorld('electronUpdater', {
   getVersion: () => ipcRenderer.invoke('app:get-version'),
   check: () => ipcRenderer.invoke('updater:check'),
+  download: () => ipcRenderer.invoke('updater:download'),
   quitAndInstall: () => ipcRenderer.invoke('updater:quit-and-install'),
   openExternal: (url) => ipcRenderer.invoke('open-external-url', url),
   onStatus: (callback) => {
