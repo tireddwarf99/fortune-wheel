@@ -25,6 +25,8 @@ jobs:
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
 
       - name: Cache Rust dependencies
         uses: swatinem/rust-cache@v2
@@ -34,10 +36,23 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Run frontend and backend tests
-        run: |
-          npm test
-          cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Lint frontend
+        run: npm run lint
+
+      - name: Check frontend formatting
+        run: npm run format:check
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build and publish Tauri release
         uses: tauri-apps/tauri-action@v0

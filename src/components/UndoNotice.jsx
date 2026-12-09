@@ -3,7 +3,9 @@ export default function UndoNotice({ message, onUndo }) {
   return (
     <div className="undo-notice">
       <span role="status">{message}</span>
-      <button type="button" className="secondary-button" onClick={onUndo}>Отменить</button>
+      <button type="button" className="secondary-button" onClick={onUndo}>
+        Отменить
+      </button>
     </div>
   )
 }

@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
-import { chooseIndex, createSpin, spinAngle } from './wheelAnimation'
+import { useCallback, useEffect, useRef } from 'react'
+import { chooseIndex, createSpin, spinAngle } from './wheelAnimation.js'
 
-const maxTimeoutMilliseconds = 2 ** 31 - 1
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
 
 export default function useWheelSpin() {
   const wheelRef = useRef(null)
@@ -9,12 +9,15 @@ export default function useWheelSpin() {
   const deadlineRef = useRef(null)
   const rotationRef = useRef(0)
 
-  useEffect(() => () => {
-    cancelAnimationFrame(frameRef.current)
-    clearTimeout(deadlineRef.current)
-  }, [])
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frameRef.current)
+      clearTimeout(deadlineRef.current)
+    },
+    [],
+  )
 
-  function startSpin(items, seconds, onFinish) {
+  const startSpin = useCallback((items, seconds, onFinish) => {
     cancelAnimationFrame(frameRef.current)
     clearTimeout(deadlineRef.current)
     frameRef.current = null
@@ -52,16 +55,19 @@ export default function useWheelSpin() {
 
     function checkDeadline() {
       const remainingSeconds = effectiveSeconds - (performance.now() - startTime) / 1000
-      if (remainingSeconds <= 0) finish()
-      else {
-        const delay = Math.min(maxTimeoutMilliseconds, Math.ceil(remainingSeconds * 1000))
+      if (remainingSeconds <= 0) {
+        finish()
+      } else {
+        const delay = Math.min(MAX_TIMEOUT_MS, Math.ceil(remainingSeconds * 1000))
         deadlineRef.current = setTimeout(checkDeadline, delay)
       }
     }
 
-    if (!reducedMotion) frameRef.current = requestAnimationFrame(frame)
+    if (!reducedMotion) {
+      frameRef.current = requestAnimationFrame(frame)
+    }
     checkDeadline()
-  }
+  }, [])
 
   return { wheelRef, startSpin }
 }
