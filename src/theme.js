@@ -4,13 +4,9 @@ export const COLORS = [
   "#1ABC9C", "#E91E63", "#FF5722", "#00BCD4", "#8BC34A",
 ]
 
-export const BG      = "#0D0F1A"
 export const SURFACE = "#161927"
 export const BORDER  = "#2A2D45"
 export const GOLD    = "#F5C542"
-export const PURPLE  = "#6C3FC5"
-export const PINK    = "#E84393"
-export const TEXT    = "#F0EEF8"
 export const MUTED   = "#8587A8"
 
 export const DEFAULT_ITEMS = ["Пункт 1", "Пункт 2", "Пункт 3", "Пункт 4", "Пункт 5"]

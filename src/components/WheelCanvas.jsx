@@ -1,302 +1,179 @@
-import { useRef, useEffect, useImperativeHandle, forwardRef, useMemo } from "react"
-import { COLORS, SURFACE, BORDER, GOLD, MUTED } from "../theme"
+import { forwardRef, memo, useImperativeHandle, useLayoutEffect, useRef } from 'react'
+import { COLORS, SURFACE, BORDER, GOLD, MUTED } from '../theme'
+import { TWO_PI } from '../wheelAnimation'
 
-const SIZE        = 560
-const TWO_PI      = Math.PI * 2
-
-// ─── Вычисление размера шрифта ─────────────────────────────────────────────
-function calcFontSize(count) {
-  if (count <= 0) return 15
-  // Масштабированная формула под SIZE=560 (радиус ~272)
-  return Math.max(6, Math.min(17, Math.round(200 / count + 6)))
-}
-
-// ─── Обрезка текста по ширине ──────────────────────────────────────────────
-function buildLabels(ctx, items, maxW, fs) {
-  ctx.font = `bold ${fs}px Inter, sans-serif`
-  return items.map(item => {
-    let label = item
-    while (ctx.measureText(label).width > maxW && label.length > 3)
-      label = label.slice(0, -4) + "…"
-    return label
+const size = 560
+const center = size / 2
+const radius = center - 8
+const minimumLabelWidth = 300
+const minimumFontSize = 7
+const segmenter = new Intl.Segmenter()
+const labelColors = COLORS.map(color => {
+  const linear = [1, 3, 5].map(offset => {
+    const channel = parseInt(color.slice(offset, offset + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
   })
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  return luminance > 0.18 ? '#080A13' : '#fff'
+})
+
+function fitLabel(ctx, label, maxWidth) {
+  if (ctx.measureText(label).width <= maxWidth) return label
+  const graphemes = Array.from(segmenter.segment(label), part => part.index)
+  let left = 0
+  let right = graphemes.length - 1
+  while (left < right) {
+    const mid = Math.ceil((left + right) / 2)
+    if (ctx.measureText(`${label.slice(0, graphemes[mid])}…`).width <= maxWidth) left = mid
+    else right = mid - 1
+  }
+  return `${label.slice(0, graphemes[left])}…`
 }
 
-// ─── Построить OffscreenCanvas со статичным колесом (без поворота) ─────────
-// Возвращает { oc, radius, cx, cy } — bitmap готов к drawImage+rotate
-function buildOffscreenWheel(items, dpr) {
-  const px  = Math.round(SIZE * dpr)   // физические пиксели
-  const oc  = new OffscreenCanvas(px, px)
-  const ctx = oc.getContext("2d")
-  ctx.scale(dpr, dpr)
-
-  const cx = SIZE / 2
-  const cy = SIZE / 2
-  const r  = SIZE / 2 - 8
-
-  if (items.length === 0) {
-    // Пустое колесо
-    ctx.beginPath()
-    ctx.arc(cx, cy, r, 0, TWO_PI)
-    ctx.fillStyle = SURFACE
+function circle(ctx, x, y, r, fill, border, width) {
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, TWO_PI)
+  if (fill) {
+    ctx.fillStyle = fill
     ctx.fill()
-    ctx.strokeStyle = BORDER
-    ctx.lineWidth   = 4
-    ctx.stroke()
-
-    ctx.fillStyle    = MUTED
-    ctx.font         = "18px Inter, sans-serif"
-    ctx.textAlign    = "center"
-    ctx.textBaseline = "middle"
-    ctx.fillText("Добавьте пункты", cx, cy)
-    return { oc, radius: r, cx, cy }
   }
+  ctx.strokeStyle = border
+  ctx.lineWidth = width
+  ctx.stroke()
+}
 
-  const n     = items.length
-  const slice = TWO_PI / n
-  const fs    = calcFontSize(n)
-  const maxW  = r * 0.72
-
-  // Строим метки на отдельном tmp-контексте (не засоряем oc состояние)
-  const tmp = new OffscreenCanvas(4, 4)
-  const tc  = tmp.getContext("2d")
-  const labels = buildLabels(tc, items, maxW, fs)
-
-  // ── 1. Сектора ──────────────────────────────────────────────────────────────────────────
-  // При очень большом числе секторов граница почти не видна — рисуем тонко
-  const strokeW = n > 80 ? 0 : n > 40 ? 0.4 : n > 20 ? 0.8 : 1.5
-
-  for (let i = 0; i < n; i++) {
-    const start = i * slice
-    const end   = start + slice
-
-    ctx.beginPath()
-    ctx.moveTo(cx, cy)
-    ctx.arc(cx, cy, r, start, end)
-    ctx.closePath()
-    ctx.fillStyle = COLORS[i % COLORS.length]
-    ctx.fill()
-
-    if (strokeW > 0) {
-      ctx.strokeStyle = "rgba(0,0,0,0.22)"
-      ctx.lineWidth   = strokeW
-      ctx.stroke()
+function renderWheel(canvas, items, width) {
+  const scale = canvas.width / size
+  const ctx = canvas.getContext('2d')
+  const showLabels = width >= minimumLabelWidth
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  ctx.clearRect(0, 0, size, size)
+  if (!items.length) {
+    circle(ctx, center, center, radius, SURFACE, BORDER, 4)
+    if (showLabels) {
+      ctx.fillStyle = MUTED
+      ctx.font = '18px system-ui, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('Добавьте пункты', center, center)
     }
-  }
-
-  // ── 2. Метки ──────────────────────────────────────────────────────────────
-  // Рисуем все метки через setTransform — без save/restore на каждую итерацию
-  ctx.shadowColor  = "rgba(0,0,0,0.6)"
-  ctx.shadowBlur   = n > 60 ? 2 : 3
-  ctx.fillStyle    = "#fff"
-  ctx.font         = `bold ${fs}px Inter, sans-serif`
-  ctx.textAlign    = "right"
-  ctx.textBaseline = "middle"
-
-  // Радиус до конца текста: не выходим за пределы сектора
-  const textR = r - 10
-
-  for (let i = 0; i < n; i++) {
-    const mid  = i * slice + slice / 2
-    const cos  = Math.cos(mid)
-    const sin  = Math.sin(mid)
-    // Прямое задание матрицы без save/restore
-    ctx.setTransform(dpr * cos, dpr * sin, -dpr * sin, dpr * cos, dpr * (cx + textR * cos), dpr * (cy + textR * sin))
-    ctx.fillText(labels[i], 0, 0)
-  }
-
-  // Сброс трансформации
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.shadowBlur = 0
-
-  // ── 3. Обод ───────────────────────────────────────────────────────────────
-  ctx.beginPath()
-  ctx.arc(cx, cy, r, 0, TWO_PI)
-  ctx.strokeStyle = GOLD
-  ctx.lineWidth   = 5
-  ctx.stroke()
-
-  // ── 4. Центральная втулка ─────────────────────────────────────────────────
-  ctx.beginPath()
-  ctx.arc(cx, cy, 20, 0, TWO_PI)
-  const hub = ctx.createRadialGradient(cx - 5, cy - 5, 2, cx, cy, 20)
-  hub.addColorStop(0, "#fff")
-  hub.addColorStop(1, GOLD)
-  ctx.fillStyle   = hub
-  ctx.fill()
-  ctx.strokeStyle = "#333"
-  ctx.lineWidth   = 2
-  ctx.stroke()
-
-  return { oc, radius: r, cx, cy }
-}
-
-// ─── Рисует колесо с заданным углом поворота ───────────────────────────────
-// Экспортируется в Mode1/Mode2 для анимации.
-// offscreenRef — { oc, radius, cx, cy } | null
-export function drawWheel(canvas, items, rotation, _labelCache, offscreenRef) {
-  if (!canvas) return
-  const dpr = window.devicePixelRatio || 1
-  const ctx = canvas.getContext("2d")
-
-  // Если есть offscreen bitmap — просто вращаем его (O(1))
-  if (offscreenRef && offscreenRef.oc) {
-    const { oc, cx, cy } = offscreenRef
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    // Переходим в физические пиксели
-    ctx.save()
-    ctx.scale(dpr, dpr)
-    ctx.translate(cx, cy)
-    ctx.rotate(rotation)
-    ctx.translate(-cx, -cy)
-    ctx.drawImage(oc, 0, 0, SIZE, SIZE)
-    ctx.restore()
     return
   }
 
-  // Fallback: рисуем «по-старому» (без offscreen), масштабируя под dpr
-  const cx = SIZE / 2
-  const cy = SIZE / 2
-  const r  = SIZE / 2 - 8
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.save()
-  ctx.scale(dpr, dpr)
-
-  if (items.length === 0) {
+  const count = items.length
+  const slice = TWO_PI / count
+  if (count === 1) {
     ctx.beginPath()
-    ctx.arc(cx, cy, r, 0, TWO_PI)
-    ctx.fillStyle = SURFACE
+    ctx.arc(center, center, radius, 0, TWO_PI)
+    ctx.fillStyle = COLORS[0]
     ctx.fill()
-    ctx.strokeStyle = BORDER
-    ctx.lineWidth   = 4
-    ctx.stroke()
-    ctx.fillStyle    = MUTED
-    ctx.font         = "18px Inter, sans-serif"
-    ctx.textAlign    = "center"
-    ctx.textBaseline = "middle"
-    ctx.fillText("Добавьте пункты", cx, cy)
-    ctx.restore()
-    return
-  }
-
-  const n     = items.length
-  const slice = TWO_PI / n
-  const fs    = calcFontSize(n)
-  const maxW  = r * 0.72
-  const tmp   = document.createElement("canvas")
-  const tc    = tmp.getContext("2d")
-  const labels = buildLabels(tc, items, maxW, fs)
-  const strokeW = n > 80 ? 0 : n > 40 ? 0.5 : n > 20 ? 1 : 1.5
-
-  for (let i = 0; i < n; i++) {
-    const start = rotation + i * slice
-    const end   = start + slice
-    ctx.beginPath()
-    ctx.moveTo(cx, cy)
-    ctx.arc(cx, cy, r, start, end)
-    ctx.closePath()
-    ctx.fillStyle = COLORS[i % COLORS.length]
-    ctx.fill()
-    if (strokeW > 0) {
-      ctx.strokeStyle = "rgba(0,0,0,0.22)"
-      ctx.lineWidth   = strokeW
-      ctx.stroke()
+  } else {
+    const strokeWidth = count > 80 ? 0 : count > 40 ? 0.4 : count > 20 ? 0.8 : 1.5
+    if (strokeWidth) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)'
+      ctx.lineWidth = strokeWidth
+    }
+    for (let i = 0; i < count; i++) {
+      ctx.beginPath()
+      ctx.moveTo(center, center)
+      ctx.arc(center, center, radius, i * slice, (i + 1) * slice)
+      ctx.closePath()
+      ctx.fillStyle = COLORS[i % COLORS.length]
+      ctx.fill()
+      if (strokeWidth) ctx.stroke()
     }
   }
 
-  ctx.shadowColor  = "rgba(0,0,0,0.6)"
-  ctx.shadowBlur   = 3
-  ctx.fillStyle    = "#fff"
-  ctx.font         = `bold ${fs}px Inter, sans-serif`
-  ctx.textAlign    = "right"
-  ctx.textBaseline = "middle"
-  const textR = r - 10
-  for (let i = 0; i < n; i++) {
-    const mid = rotation + i * slice + slice / 2
-    const cos = Math.cos(mid)
-    const sin = Math.sin(mid)
-    ctx.setTransform(dpr * cos, dpr * sin, -dpr * sin, dpr * cos, dpr * (cx + textR * cos), dpr * (cy + textR * sin))
-    ctx.fillText(labels[i], 0, 0)
+  if (showLabels) {
+    const textRadius = radius - 10
+    const labelWidth = radius * Math.max(0.32, Math.min(0.72, 0.78 - count / 230))
+    const innerArc = (textRadius - labelWidth) * slice
+    const fontSize = Math.min(20, Math.max(13, 11 * size / width), innerArc * 0.92)
+    if (fontSize >= minimumFontSize) {
+      ctx.font = `bold ${fontSize}px system-ui, sans-serif`
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'middle'
+      for (let i = 0; i < count; i++) {
+        ctx.fillStyle = labelColors[i % labelColors.length]
+        const label = fitLabel(ctx, items[i], labelWidth)
+        const mid = (i + 0.5) * slice
+        const cos = Math.cos(mid)
+        const sin = Math.sin(mid)
+        ctx.setTransform(scale * cos, scale * sin, -scale * sin, scale * cos,
+          scale * (center + textRadius * cos), scale * (center + textRadius * sin))
+        ctx.fillText(label, 0, 0)
+      }
+      ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    }
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.shadowBlur = 0
 
-  ctx.beginPath()
-  ctx.arc(cx, cy, r, 0, TWO_PI)
-  ctx.strokeStyle = GOLD
-  ctx.lineWidth   = 5
-  ctx.stroke()
-
-  ctx.beginPath()
-  ctx.arc(cx, cy, 20, 0, TWO_PI)
-  const hub = ctx.createRadialGradient(cx - 5, cy - 5, 2, cx, cy, 20)
-  hub.addColorStop(0, "#fff")
+  circle(ctx, center, center, radius, null, GOLD, 5)
+  const hub = ctx.createRadialGradient(center - 5, center - 5, 2, center, center, 20)
+  hub.addColorStop(0, '#fff')
   hub.addColorStop(1, GOLD)
-  ctx.fillStyle   = hub
-  ctx.fill()
-  ctx.strokeStyle = "#333"
-  ctx.lineWidth   = 2
-  ctx.stroke()
-
-  ctx.restore()
+  circle(ctx, center, center, 20, hub, '#333', 2)
 }
 
-// ─── Хук: создаём offscreen wheel при смене items ──────────────────────────
-export function useOffscreenWheel(items) {
-  return useMemo(() => {
-    if (typeof OffscreenCanvas === "undefined") return null
-    const dpr = window.devicePixelRatio || 1
-    return buildOffscreenWheel(items, dpr)
-  }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
-}
+const WheelCanvas = memo(forwardRef(function WheelCanvas({ items }, ref) {
+  const canvas = useRef(null)
+  const rotation = useRef(0)
+  const itemsRef = useRef(items)
+  const renderedWidthRef = useRef(0)
+  itemsRef.current = items
 
-// ─── Настройка canvas под devicePixelRatio ─────────────────────────────────
-export function setupHiDPICanvas(canvas) {
-  const dpr = window.devicePixelRatio || 1
-  canvas.width  = Math.round(SIZE * dpr)
-  canvas.height = Math.round(SIZE * dpr)
-  canvas.style.width  = SIZE + "px"
-  canvas.style.height = SIZE + "px"
-}
+  function draw(angle) {
+    rotation.current = angle
+    const target = canvas.current
+    if (!target) return
+    target.style.transform = `rotate(${angle}rad)`
+  }
 
-// ─── Компонент WheelCanvas ─────────────────────────────────────────────────
-const WheelCanvas = forwardRef(function WheelCanvas({ items, rotation }, ref) {
-  const canvasRef    = useRef(null)
-  const offscreen    = useOffscreenWheel(items)
+  useImperativeHandle(ref, () => ({ draw }), [])
 
-  // Пробрасываем ref наружу чтобы Mode мог рисовать напрямую
-  useImperativeHandle(ref, () => canvasRef.current)
+  useLayoutEffect(() => {
+    const target = canvas.current
+    let resolution
 
-  // Настройка HiDPI один раз при монтировании
-  useEffect(() => {
-    if (canvasRef.current) setupHiDPICanvas(canvasRef.current)
+    function resize() {
+      const width = target.getBoundingClientRect().width
+      const pixels = Math.round(width * window.devicePixelRatio)
+      if (!pixels || target.width === pixels && renderedWidthRef.current === width) return
+      renderedWidthRef.current = width
+      target.width = target.height = pixels
+      renderWheel(target, itemsRef.current, width)
+      draw(rotation.current)
+    }
+
+    function watchResolution() {
+      resolution?.removeEventListener('change', watchResolution)
+      resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      resolution.addEventListener('change', watchResolution)
+      resize()
+    }
+
+    const observer = new ResizeObserver(resize)
+    observer.observe(target)
+    watchResolution()
+    return () => {
+      observer.disconnect()
+      resolution?.removeEventListener('change', watchResolution)
+      renderedWidthRef.current = 0
+    }
   }, [])
 
-  // Перенастройка при изменении dpr (например, перетащили окно на другой экран)
-  useEffect(() => {
-    const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
-    const handler = () => {
-      if (canvasRef.current) {
-        setupHiDPICanvas(canvasRef.current)
-        drawWheel(canvasRef.current, items, rotation, null, offscreen)
-      }
-    }
-    mq.addEventListener("change", handler)
-    return () => mq.removeEventListener("change", handler)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Рисуем при смене items / rotation / offscreen
-  useEffect(() => {
-    drawWheel(canvasRef.current, items, rotation, null, offscreen)
-  }, [items, rotation, offscreen])
+  useLayoutEffect(() => {
+    const target = canvas.current
+    const width = renderedWidthRef.current
+    if (!target || !target.width || !width) return
+    renderWheel(target, items, width)
+  }, [items])
 
   return (
-    <canvas
-      ref={canvasRef}
-      style={{ display: "block", maxWidth: "100%", imageRendering: "pixelated" }}
-    />
+    <div className="wheel-display">
+      <canvas ref={canvas} aria-hidden="true" />
+      <span className="wheel-pointer" aria-hidden="true" />
+    </div>
   )
-})
+}))
 
 export default WheelCanvas

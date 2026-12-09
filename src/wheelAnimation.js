@@ -1,50 +1,52 @@
-/**
- * Вычисляет итоговый угол вращения колеса.
- * @param {number} rot — текущий угол колеса (в радианах)
- * @param {number} itemCount — количество пунктов на колесе
- * @param {number} winIdx — индекс победившего пункта
- * @param {number} [spinSec=7] — время вращения в секундах
- * @returns {number} итоговый угол целевого состояния
- */
-export function calcSpin(rot, itemCount, winIdx, spinSec = 7) {
-  const TWO_PI = Math.PI * 2
-  const slice  = TWO_PI / itemCount
-  // jitter по всей ширине сектора с отступом 5% от каждого края
-  const jitter = (Math.random() - 0.5) * slice * 0.90
-  const target = -(winIdx * slice + slice / 2) + jitter
+export const TWO_PI = Math.PI * 2
 
-  // Коэффициент оборотов подобран так, чтобы колесо катилось динамично,
-  // но без избыточной скорости при длительных таймерах.
-  const baseRounds = Math.max(4, Math.floor(spinSec * 0.55))
-  const extraRounds = TWO_PI * (baseRounds + Math.floor(Math.random() * 2))
-
-  const diff = ((target - rot) % TWO_PI + TWO_PI) % TWO_PI
-  return rot + extraRounds + diff
+export function chooseIndex(count, random = globalThis.crypto) {
+  const range = 2 ** 32
+  if (!Number.isInteger(count) || count < 1 || count > range) throw new RangeError('Недопустимое число пунктов.')
+  const limit = range - range % count
+  const buffer = new Uint32Array(1)
+  do {
+    random.getRandomValues(buffer)
+  } while (buffer[0] >= limit)
+  return buffer[0] % count
 }
 
-// ─── Кривая вращения ──────────────────────────────────────────────────────────
-// t ∈ [0, 1] — нормализованное время от 0 до 1 (elapsed / duration).
-//
-// TA = 0.18 (18% времени на кубический разгон)
-// YA = 0.13 (13% пути за время разгона)
-// Q ≈ 2.042 — благодаря этой степени фаза замедления представляет собой
-// мягкий квадратичный easeOut. Колесо ощутимо движется каждый кадр
-// (за последнюю секунду поворачивается на ~10-15°), и момент его визуальной
-// остановки В ТОЧНОСТИ совпадает с окончанием таймера (t = 1.0).
+export function normalizeAngle(angle) {
+  return ((angle % TWO_PI) + TWO_PI) % TWO_PI
+}
 
-const TA = 0.18
-const YA = 0.13
-const Q  = (3 * YA * (1 - TA)) / (TA * (1 - YA)) // ~2.042
+const preferredTurnsPerSecond = 2.2
 
-export function easeWheel(t) {
-  if (t <= 0) return 0
-  if (t >= 1) return 1
+export function createSpin(rotation, count, index, seconds, random = Math.random) {
+  const start = normalizeAngle(rotation)
+  const slice = TWO_PI / count
+  const jitter = (random() - 0.5) * slice * 0.90
+  const target = normalizeAngle(-(index + 0.5) * slice + jitter)
+  const remainingAngle = normalizeAngle(target - start)
+  const ramp = Math.min(0.65, seconds * 0.28)
+  const brake = Math.min(2.2, seconds * 0.52)
+  // The acceleration and braking phases each average half of cruising speed.
+  const fullSpeedSeconds = seconds - (ramp + brake) / 2
+  const turns = Math.max(1, Math.round(preferredTurnsPerSecond * fullSpeedSeconds - remainingAngle / TWO_PI))
+  const distance = turns * TWO_PI + remainingAngle
 
-  if (t < TA) {
-    const p = t / TA
-    return YA * p * p * p
+  return { start, target, end: start + distance, seconds, ramp, brake, speed: distance / fullSpeedSeconds }
+}
+
+// Integrate the smoothstep speed curve, which has zero slope at both ends.
+function rampTravel(progress) {
+  return progress ** 3 * (1 - progress / 2)
+}
+
+export function spinAngle({ start, end, seconds, ramp, brake, speed }, elapsed) {
+  if (elapsed <= 0) return start
+  if (elapsed >= seconds) return end
+  if (elapsed < ramp) {
+    return start + speed * ramp * rampTravel(elapsed / ramp)
   }
-
-  const tau = (t - TA) / (1 - TA)
-  return YA + (1 - YA) * (1 - Math.pow(1 - tau, Q))
+  const remaining = seconds - elapsed
+  if (remaining < brake) {
+    return end - speed * brake * rampTravel(remaining / brake)
+  }
+  return start + speed * (elapsed - ramp / 2)
 }
