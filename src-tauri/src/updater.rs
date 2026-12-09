@@ -133,7 +133,10 @@ struct UpdateProgress {
 fn map_updater_error(err: UpdaterError) -> AppError {
     let message = match &err {
         UpdaterError::Reqwest(req_err) => {
-            if req_err.status().is_some_and(|status| status.as_u16() == 404) {
+            if req_err
+                .status()
+                .is_some_and(|status| status.as_u16() == 404)
+            {
                 "Релиз с файлом обновлений ещё не опубликован на GitHub.".to_owned()
             } else if req_err.is_connect() || req_err.is_timeout() {
                 "Нет подключения к интернету.".to_owned()
@@ -217,11 +220,10 @@ pub(crate) async fn updater_install(
             move |chunk_length, content_length| {
                 downloaded = downloaded.saturating_add(chunk_length as u64);
                 let percent = content_length.and_then(|total| {
-                    if total == 0 {
-                        None
-                    } else {
-                        Some(((downloaded.saturating_mul(100)) / total).min(100) as u8)
-                    }
+                    downloaded
+                        .saturating_mul(100)
+                        .checked_div(total)
+                        .map(|p| p.min(100) as u8)
                 });
                 if last_emitted == Some(percent) {
                     return;
@@ -278,7 +280,10 @@ mod tests {
         let slot: UpdateSlot<&'static str> = UpdateSlot::new();
 
         // Installing before checking fails with UpdaterNotChecked.
-        assert!(matches!(slot.begin_install(), Err(AppError::UpdaterNotChecked)));
+        assert!(matches!(
+            slot.begin_install(),
+            Err(AppError::UpdaterNotChecked)
+        ));
 
         // After check finds an update, begin_install acquires the exclusive lease.
         slot.set_check_result(Some("1.5.0")).unwrap();
@@ -286,8 +291,14 @@ mod tests {
         assert_eq!(*lease.get(), "1.5.0");
 
         // Concurrent install and check calls must both fail with UpdateInProgress.
-        assert!(matches!(slot.begin_install(), Err(AppError::UpdateInProgress)));
-        assert!(matches!(slot.ensure_not_installing(), Err(AppError::UpdateInProgress)));
+        assert!(matches!(
+            slot.begin_install(),
+            Err(AppError::UpdateInProgress)
+        ));
+        assert!(matches!(
+            slot.ensure_not_installing(),
+            Err(AppError::UpdateInProgress)
+        ));
         assert!(matches!(
             slot.set_check_result(Some("1.6.0")),
             Err(AppError::UpdateInProgress)
@@ -307,7 +318,10 @@ mod tests {
         // Disarming after successful install resets slot back to Idle.
         let lease3 = slot.begin_install().unwrap();
         lease3.disarm();
-        assert!(matches!(slot.begin_install(), Err(AppError::UpdaterNotChecked)));
+        assert!(matches!(
+            slot.begin_install(),
+            Err(AppError::UpdaterNotChecked)
+        ));
         slot.ensure_not_installing().unwrap();
     }
 }

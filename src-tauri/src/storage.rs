@@ -164,7 +164,7 @@ pub(crate) struct ChooseLegacyResult {
 enum PrefetchState {
     #[default]
     Idle,
-    Ready(Result<LoadResult, AppError>),
+    Ready(Box<Result<LoadResult, AppError>>),
     Consumed,
 }
 
@@ -264,18 +264,15 @@ impl AppStorageState {
         if !matches!(io.prefetch, PrefetchState::Idle) {
             return;
         }
-        let result = load_data_with_migration(
-            &self.file,
-            &self.previous_files,
-            &self.legacy_folders,
-        );
-        io.prefetch = PrefetchState::Ready(result);
+        let result =
+            load_data_with_migration(&self.file, &self.previous_files, &self.legacy_folders);
+        io.prefetch = PrefetchState::Ready(Box::new(result));
     }
 
     fn load_or_consume_prefetch(&self) -> Result<LoadResult, AppError> {
         let mut io = lock_unpoisoned(&self.io);
         let result = match std::mem::replace(&mut io.prefetch, PrefetchState::Consumed) {
-            PrefetchState::Ready(res) => res?,
+            PrefetchState::Ready(res) => (*res)?,
             PrefetchState::Idle | PrefetchState::Consumed => {
                 load_data_with_migration(&self.file, &self.previous_files, &self.legacy_folders)?
             }
@@ -415,13 +412,12 @@ fn parse_whole_seconds(value: &Value) -> Option<i64> {
                 i
             } else if let Some(u) = n.as_u64() {
                 i64::try_from(u).ok()?
-            } else if let Some(f) = n.as_f64() {
+            } else {
+                let f = n.as_f64()?;
                 if !f.is_finite() || f.fract() != 0.0 || f.abs() > MAX_SAFE_INTEGER as f64 {
                     return None;
                 }
                 f as i64
-            } else {
-                return None;
             }
         }
         Value::String(s) => {
@@ -539,7 +535,10 @@ fn is_valid_date(date: &str) -> bool {
     if bytes.len() == 10 {
         return true;
     }
-    if bytes.len() < 19 || !matches!(bytes[10], b'T' | b't') || bytes[13] != b':' || bytes[16] != b':'
+    if bytes.len() < 19
+        || !matches!(bytes[10], b'T' | b't')
+        || bytes[13] != b':'
+        || bytes[16] != b':'
     {
         return false;
     }
@@ -616,10 +615,11 @@ fn read_data(file: &Path) -> Result<Option<StorageData>, AppError> {
     };
 
     let stripped = raw.strip_prefix('\u{FEFF}').unwrap_or(&raw);
-    let parsed: Value = serde_json::from_str(stripped).map_err(|err| AppError::CorruptDataFile {
-        path: file.to_path_buf(),
-        reason: err.to_string(),
-    })?;
+    let parsed: Value =
+        serde_json::from_str(stripped).map_err(|err| AppError::CorruptDataFile {
+            path: file.to_path_buf(),
+            reason: err.to_string(),
+        })?;
 
     StorageData::from_value(parsed)
         .map(Some)
@@ -1104,7 +1104,7 @@ mod tests {
         )
         .unwrap();
 
-        let res = load_data_with_migration(&profile, &[legacy.clone()], &[]).unwrap();
+        let res = load_data_with_migration(&profile, std::slice::from_ref(&legacy), &[]).unwrap();
         assert!(res.migrated_from.is_some());
         let expected = StorageData {
             mode1_items: Some(vec!["A".into(), "B".into()]),
@@ -1148,7 +1148,8 @@ mod tests {
             json!({ KEY_MODE1: ["B"] }).to_string(),
         )
         .unwrap();
-        let ambiguous = load_data_with_migration(&profile, &[], &[dir.path().to_path_buf()]).unwrap();
+        let ambiguous =
+            load_data_with_migration(&profile, &[], &[dir.path().to_path_buf()]).unwrap();
         assert!(ambiguous.data.is_none());
         assert_eq!(ambiguous.matches.unwrap().len(), 2);
         assert!(read_data(&profile).unwrap().is_none());
@@ -1215,7 +1216,10 @@ mod tests {
         use std::ffi::OsString;
         assert_eq!(parse_data_dir_override(None), None);
         assert_eq!(parse_data_dir_override(Some(OsString::from(""))), None);
-        assert_eq!(parse_data_dir_override(Some(OsString::from("   \t\n "))), None);
+        assert_eq!(
+            parse_data_dir_override(Some(OsString::from("   \t\n "))),
+            None
+        );
         assert_eq!(
             parse_data_dir_override(Some(OsString::from("D:\\custom\\dir"))),
             Some(PathBuf::from("D:\\custom\\dir"))
