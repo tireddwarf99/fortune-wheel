@@ -223,12 +223,14 @@ main {
 }
 .wheel-display {
   position: relative;
+  overflow: hidden;
   width: min(100%, 520px, max(140px, calc(100dvh - 235px)));
 }
 .wheel-display canvas {
   display: block;
   width: 100%;
   aspect-ratio: 1;
+  pointer-events: none;
   will-change: transform;
 }
 .wheel-pointer {

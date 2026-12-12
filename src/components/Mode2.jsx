@@ -166,38 +166,27 @@ export default function Mode2({ data, onBusyChange }) {
     [editable, applyUndo],
   )
 
-  const moveWinners = useCallback(
+  const moveWinner = useCallback(
     (index) => {
       if (busy) return
       const current = dataRef.current
       const currentWinners = current[KEY_MODE2_WINNERS] ?? EMPTY
       const currentBacklog = current[KEY_MODE2_BACKLOG] ?? EMPTY
-      if (index !== undefined && !currentWinners[index]) return
+      const entry = currentWinners[index]
+      if (!entry) return
 
-      const selected = index === undefined ? currentWinners : [currentWinners[index]]
-      const history = index === undefined ? [] : currentWinners.filter((_, i) => i !== index)
-      const names = appendNames(
-        [],
-        selected.map((entry) => entry.name),
+      const names = appendNames([], [entry.name])
+      applyUndo(
+        {
+          [KEY_MODE2_WINNERS]: currentWinners.filter((_, i) => i !== index),
+          [KEY_MODE2_BACKLOG]: appendNames(names, currentBacklog),
+        },
+        { [KEY_MODE2_WINNERS]: currentWinners, [KEY_MODE2_BACKLOG]: currentBacklog },
+        `Отложен пункт «${names[0]}»`,
       )
-      const patch = {
-        [KEY_MODE2_WINNERS]: history,
-        [KEY_MODE2_BACKLOG]: appendNames(names, currentBacklog),
-      }
-      if (index === undefined) {
-        saveItems(patch)
-      } else {
-        applyUndo(
-          patch,
-          { [KEY_MODE2_WINNERS]: currentWinners, [KEY_MODE2_BACKLOG]: currentBacklog },
-          `Отложен пункт «${names[0]}»`,
-        )
-      }
     },
     [busy, applyUndo],
   )
-
-  const moveAllWinners = useCallback(() => moveWinners(), [moveWinners])
 
   const moveBacklog = useCallback(
     (index) => {
@@ -347,8 +336,7 @@ export default function Mode2({ data, onBusyChange }) {
           winners={winners}
           disabled={busy}
           onClear={clearWinners}
-          onMoveToBacklog={moveWinners}
-          onMoveAllToBacklog={moveAllWinners}
+          onMoveToBacklog={moveWinner}
         />
         <BacklogPanel
           backlog={backlog}

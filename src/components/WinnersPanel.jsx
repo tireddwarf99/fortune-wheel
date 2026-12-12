@@ -9,17 +9,10 @@ const DATE_FORMAT = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 })
 
-const WinnersPanel = memo(function WinnersPanel({
-  winners,
-  disabled,
-  onClear,
-  onMoveToBacklog,
-  onMoveAllToBacklog,
-}) {
+const WinnersPanel = memo(function WinnersPanel({ winners, disabled, onClear, onMoveToBacklog }) {
   const titleId = useId()
-  const [action, setAction] = useState(null)
-  const close = () => setAction(null)
-  const isMove = action === 'move'
+  const [confirmClear, setConfirmClear] = useState(false)
+  const close = () => setConfirmClear(false)
 
   const entries = useMemo(() => {
     const counts = new Map()
@@ -32,11 +25,7 @@ const WinnersPanel = memo(function WinnersPanel({
   }, [winners])
 
   function handleConfirm() {
-    if (isMove) {
-      onMoveAllToBacklog()
-    } else {
-      onClear()
-    }
+    onClear()
     close()
   }
 
@@ -45,21 +34,11 @@ const WinnersPanel = memo(function WinnersPanel({
       <h2 id={titleId}>История победителей</h2>
       {winners.length > 0 && (
         <div className="panel-actions">
-          {onMoveAllToBacklog && (
-            <button
-              type="button"
-              disabled={disabled}
-              className="secondary-button"
-              onClick={() => setAction('move')}
-            >
-              Отложить всех
-            </button>
-          )}
           <button
             type="button"
             disabled={disabled}
             className="text-button"
-            onClick={() => setAction('clear')}
+            onClick={() => setConfirmClear(true)}
           >
             Очистить историю
           </button>
@@ -91,14 +70,10 @@ const WinnersPanel = memo(function WinnersPanel({
           ))}
         </ul>
       )}
-      {action && (
+      {confirmClear && (
         <ConfirmModal
-          message={
-            isMove
-              ? 'Перенести всех победителей в отложенные пункты?'
-              : 'Очистить историю победителей?'
-          }
-          confirmLabel={isMove ? 'Отложить всех' : 'Очистить историю'}
+          message="Очистить историю победителей?"
+          confirmLabel="Очистить историю"
           onCancel={close}
           onConfirm={handleConfirm}
         />
