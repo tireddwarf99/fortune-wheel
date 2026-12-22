@@ -9,3 +9,7 @@ export function eliminate(active, removed, history, selected, date = new Date().
   }
   return { champion, patch }
 }
+
+export function shouldContinueAutoSpin(autoSpin, remainingCount, champion) {
+  return Boolean(autoSpin) && !champion && remainingCount >= 2
+}

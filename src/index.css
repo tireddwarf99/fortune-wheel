@@ -248,6 +248,13 @@ main {
   width: 100%;
   text-align: center;
 }
+.round-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
 .spin-button {
   min-height: 45px;
   max-width: 100%;
@@ -265,6 +272,40 @@ main {
   background: var(--raised);
   color: var(--text);
   border-color: var(--border);
+}
+.autospin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 45px;
+  min-width: 156px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.autospin-button-active {
+  border-color: #bf597b;
+  background: #742343;
+  color: var(--text);
+}
+.autospin-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .autospin-button {
+    transition: none;
+  }
 }
 .round-status {
   max-width: 43ch;

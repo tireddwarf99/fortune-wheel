@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { eliminate } from '../src/elimination.js'
+import { eliminate, shouldContinueAutoSpin } from '../src/elimination.js'
 import {
   KEY_MODE1,
   KEY_MODE1_SPINSEC,
@@ -143,6 +143,15 @@ test('commits the last elimination and its winner together', () => {
     champion: 'C',
     patch: { [KEY_MODE2_REMOVED]: ['B', 'A'], [KEY_MODE2_WINNERS]: [{ name: 'C', date }] },
   })
+})
+
+test('continues survival auto-spin only while active and at least two items remain without a champion', () => {
+  assert.equal(shouldContinueAutoSpin(true, 4, null), true)
+  assert.equal(shouldContinueAutoSpin(true, 2, null), true)
+  assert.equal(shouldContinueAutoSpin(true, 1, null), false)
+  assert.equal(shouldContinueAutoSpin(true, 1, 'C'), false)
+  assert.equal(shouldContinueAutoSpin(true, 2, 'C'), false)
+  assert.equal(shouldContinueAutoSpin(false, 4, null), false)
 })
 
 test('rejects excess random values and lands in the selected sector', () => {
