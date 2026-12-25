@@ -1,6 +1,6 @@
 [package]
 name = "fortune-wheel"
-version = "1.4.3"
+version = "1.4.4"
 description = "Fortune Wheel for random selection and elimination draws"
 edition = "2021"
 
