@@ -1,30 +1,31 @@
 import { useId, useRef, useState } from 'react'
+import useI18n from '../useI18n.js'
 import { chooseLegacy, importLegacyFile } from '../storage.js'
 import { MAX_STORAGE_FILE_BYTES } from '../storageSchema.js'
 
-const IMPORT_MESSAGES = {
-  imported: 'Сохранения объединены с текущими списками.',
-  noChanges: 'Все данные из файла уже есть в приложении.',
-  roundInProgress:
-    'Чтобы добавить пункты из файла, завершите или сбросьте текущий раунд на выбывание.',
-  invalid: 'Не удалось прочитать сохранения. Выберите файл fortune-data.json из старой версии.',
-  tooLarge: 'Файл слишком большой. Выберите корректный файл fortune-data.json.',
-  unavailable: 'Сначала дождитесь загрузки текущих списков.',
-  unsaved: 'Данные добавлены. Нажмите «Повторить сохранение», чтобы записать их на диск.',
+const IMPORT_MESSAGE_KEYS = {
+  imported: 'importMerged',
+  noChanges: 'importNoChanges',
+  roundInProgress: 'importRoundInProgress',
+  invalid: 'importInvalid',
+  tooLarge: 'importTooLarge',
+  unavailable: 'importUnavailable',
+  unsaved: 'importUnsaved',
 }
 
 export function ChooseLegacy({ matches, error }) {
+  const { t } = useI18n()
   const titleId = useId()
   const [source, setSource] = useState('')
 
   return (
     <section className="storage-recovery" aria-labelledby={titleId}>
-      <h2 id={titleId}>Найдены разные сохранения</h2>
-      <p>Выберите файл, из которого нужно перенести списки.</p>
+      <h2 id={titleId}>{t('chooseLegacyTitle')}</h2>
+      <p>{t('chooseLegacyDesc')}</p>
       <label className="legacy-source">
-        Файл сохранений
+        {t('chooseLegacyLabel')}
         <select value={source} onChange={(event) => setSource(event.target.value)}>
-          <option value="">Выберите файл</option>
+          <option value="">{t('chooseLegacyPlaceholder')}</option>
           {matches.map((path) => (
             <option key={path} value={path}>
               {path}
@@ -44,10 +45,10 @@ export function ChooseLegacy({ matches, error }) {
           disabled={!source}
           onClick={() => chooseLegacy(source)}
         >
-          Перенести сохранения
+          {t('migrateSaves')}
         </button>
         <button type="button" className="text-button" onClick={() => chooseLegacy(null)}>
-          Пропустить перенос
+          {t('skipMigration')}
         </button>
       </div>
     </section>
@@ -55,24 +56,25 @@ export function ChooseLegacy({ matches, error }) {
 }
 
 export function ImportLegacy({ disabled, onImportingChange }) {
+  const { t } = useI18n()
   const inputRef = useRef(null)
-  const [message, setMessage] = useState('')
+  const [messageKey, setMessageKey] = useState('')
 
   async function readFile(event) {
     const file = event.target.files[0]
     event.target.value = ''
     if (!file || disabled) return
     if (file.size > MAX_STORAGE_FILE_BYTES) {
-      setMessage(IMPORT_MESSAGES.tooLarge)
+      setMessageKey(IMPORT_MESSAGE_KEYS.tooLarge)
       return
     }
-    setMessage('Чтение файла…')
+    setMessageKey('readingFile')
     onImportingChange(true)
     try {
       const result = await importLegacyFile(await file.text())
-      setMessage(IMPORT_MESSAGES[result])
+      setMessageKey(IMPORT_MESSAGE_KEYS[result] ?? '')
     } catch {
-      setMessage(IMPORT_MESSAGES.invalid)
+      setMessageKey(IMPORT_MESSAGE_KEYS.invalid)
     } finally {
       onImportingChange(false)
     }
@@ -93,10 +95,10 @@ export function ImportLegacy({ disabled, onImportingChange }) {
         onClick={() => inputRef.current?.click()}
         disabled={disabled}
       >
-        Добавить из старого файла
+        {t('importOldFile')}
       </button>
       <p className="muted" role="status">
-        {message}
+        {messageKey ? t(messageKey) : ''}
       </p>
     </div>
   )

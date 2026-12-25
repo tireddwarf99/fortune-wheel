@@ -1,15 +1,9 @@
 import { memo, useId, useMemo, useState } from 'react'
+import useI18n from '../useI18n.js'
 import ConfirmModal from './ConfirmModal.jsx'
 
-const DATE_FORMAT = new Intl.DateTimeFormat('ru-RU', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
 const WinnersPanel = memo(function WinnersPanel({ winners, disabled, onClear, onMoveToBacklog }) {
+  const { t, formatDate } = useI18n()
   const titleId = useId()
   const [confirmClear, setConfirmClear] = useState(false)
   const close = () => setConfirmClear(false)
@@ -31,7 +25,7 @@ const WinnersPanel = memo(function WinnersPanel({ winners, disabled, onClear, on
 
   return (
     <section className="workspace-panel" aria-labelledby={titleId}>
-      <h2 id={titleId}>История победителей</h2>
+      <h2 id={titleId}>{t('winnersTitle')}</h2>
       {winners.length > 0 && (
         <div className="panel-actions">
           <button
@@ -40,11 +34,11 @@ const WinnersPanel = memo(function WinnersPanel({ winners, disabled, onClear, on
             className="text-button"
             onClick={() => setConfirmClear(true)}
           >
-            Очистить историю
+            {t('clearHistory')}
           </button>
         </div>
       )}
-      {winners.length === 0 && <p className="muted">Пока нет победителей</p>}
+      {winners.length === 0 && <p className="muted">{t('noWinnersYet')}</p>}
       {entries.length > 0 && (
         <ul className="entry-list">
           {entries.map(({ name, date, index, key }) => (
@@ -56,15 +50,15 @@ const WinnersPanel = memo(function WinnersPanel({ winners, disabled, onClear, on
                     type="button"
                     disabled={disabled}
                     className="secondary-button"
-                    aria-label={`Отложить «${name}»`}
+                    aria-label={t('moveToBacklogAria', { name })}
                     onClick={() => onMoveToBacklog(index)}
                   >
-                    Отложить
+                    {t('moveToBacklog')}
                   </button>
                 )}
               </div>
               <time className="muted" dateTime={date}>
-                {DATE_FORMAT.format(new Date(date))}
+                {formatDate(date)}
               </time>
             </li>
           ))}
@@ -72,8 +66,8 @@ const WinnersPanel = memo(function WinnersPanel({ winners, disabled, onClear, on
       )}
       {confirmClear && (
         <ConfirmModal
-          message="Очистить историю победителей?"
-          confirmLabel="Очистить историю"
+          message={t('clearHistoryConfirm')}
+          confirmLabel={t('clearHistory')}
           onCancel={close}
           onConfirm={handleConfirm}
         />

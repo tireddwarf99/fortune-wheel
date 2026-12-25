@@ -1,4 +1,5 @@
 import { forwardRef, memo, useImperativeHandle, useLayoutEffect, useRef } from 'react'
+import useI18n from '../useI18n.js'
 import { BORDER, COLORS, GOLD, MUTED, SURFACE } from '../theme.js'
 import { TWO_PI } from '../wheelAnimation.js'
 
@@ -46,7 +47,7 @@ function drawCircle(ctx, x, y, r, fill, border, width) {
   ctx.stroke()
 }
 
-function renderWheel(canvas, items, width) {
+function renderWheel(canvas, items, width, emptyLabel) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const scale = canvas.width / CANVAS_SIZE
@@ -61,7 +62,7 @@ function renderWheel(canvas, items, width) {
       ctx.font = '18px system-ui, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText('Добавьте пункты', CENTER, CENTER)
+      ctx.fillText(emptyLabel, CENTER, CENTER)
     }
     return
   }
@@ -128,9 +129,12 @@ function renderWheel(canvas, items, width) {
 
 const WheelCanvas = memo(
   forwardRef(function WheelCanvas({ items }, ref) {
+    const { t } = useI18n()
+    const emptyLabel = t('wheelEmpty')
     const canvasRef = useRef(null)
     const rotationRef = useRef(0)
     const itemsRef = useRef(items)
+    const emptyLabelRef = useRef(emptyLabel)
     const renderedWidthRef = useRef(0)
 
     function draw(angle) {
@@ -144,11 +148,12 @@ const WheelCanvas = memo(
 
     useLayoutEffect(() => {
       itemsRef.current = items
+      emptyLabelRef.current = emptyLabel
       const target = canvasRef.current
       const width = renderedWidthRef.current
       if (!target || !target.width || !width) return
-      renderWheel(target, items, width)
-    }, [items])
+      renderWheel(target, items, width, emptyLabel)
+    }, [items, emptyLabel])
 
     useLayoutEffect(() => {
       const target = canvasRef.current
@@ -161,7 +166,7 @@ const WheelCanvas = memo(
         renderedWidthRef.current = width
         target.width = pixels
         target.height = pixels
-        renderWheel(target, itemsRef.current, width)
+        renderWheel(target, itemsRef.current, width, emptyLabelRef.current)
         draw(rotationRef.current)
       }
 

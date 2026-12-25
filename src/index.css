@@ -81,7 +81,14 @@ button:hover:not(:disabled) {
   line-height: 1.1;
   letter-spacing: -0.025em;
 }
-.mode-switch {
+.header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.mode-switch,
+.locale-switch {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -90,7 +97,8 @@ button:hover:not(:disabled) {
   border-radius: 10px;
   background: var(--surface);
 }
-.mode-switch button {
+.mode-switch button,
+.locale-switch button {
   min-height: 32px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -98,7 +106,14 @@ button:hover:not(:disabled) {
   color: var(--muted);
   background: transparent;
 }
-.mode-switch button[aria-pressed='true'] {
+.locale-switch button {
+  min-width: 38px;
+  padding: 4px 8px;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+.mode-switch button[aria-pressed='true'],
+.locale-switch button[aria-pressed='true'] {
   color: var(--text);
   background: var(--raised);
   border-color: var(--border);

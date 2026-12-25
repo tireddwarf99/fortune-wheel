@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { eliminate, shouldContinueAutoSpin } from '../src/elimination.js'
 import {
+  detectSystemLocale,
+  getDefaultItems,
+  getLocale,
+  getMessageKeys,
+  normalizeLocale,
+  setLocale,
+  t,
+} from '../src/i18n.js'
+import {
   KEY_MODE1,
   KEY_MODE1_SPINSEC,
   KEY_MODE1_WINNERS,
@@ -32,8 +41,8 @@ test('normalizes old lists and rejects invalid data instead of substituting defa
     [KEY_MODE1]: ['A', 'B'],
     [KEY_MODE2_TIMER]: 3,
   })
-  assert.throws(() => normalizeStorage({ [KEY_MODE1]: null }), /Некорректное значение/)
-  assert.throws(() => normalizeStorage({ [KEY_MODE2_TIMER]: -5 }), /Некорректное значение/)
+  assert.throws(() => normalizeStorage({ [KEY_MODE1]: null }), /Invalid value/)
+  assert.throws(() => normalizeStorage({ [KEY_MODE2_TIMER]: -5 }), /Invalid value/)
   assert.throws(() => normalizeStorage({ [KEY_MODE2_WINNERS]: [{ name: 'A', date: 'invalid' }] }))
   assert.throws(() =>
     normalizeStorage({ [KEY_MODE2_WINNERS]: [{ name: 'A', date: 'Dec 9, 2026' }] }),
@@ -69,7 +78,7 @@ test('validates calendar dates, times, and offsets strictly in parity with Rust 
   for (const date of invalidDates) {
     assert.throws(
       () => normalizeStorage({ [KEY_MODE1_WINNERS]: [{ name: 'A', date }] }),
-      /Некорректное значение/,
+      /Invalid value/,
       `expected date to be rejected: ${date}`,
     )
   }
@@ -84,7 +93,7 @@ test('preserves custom spin and elimination times above the old 30-second limit'
   assert.deepEqual(normalizeStorage(settings), { ...settings, [KEY_MODE1_SPINSEC]: 90 })
   assert.throws(
     () => normalizeStorage({ [KEY_MODE2_TIMER]: Number.MAX_SAFE_INTEGER + 1 }),
-    /Некорректное значение/,
+    /Invalid value/,
   )
 })
 
@@ -131,7 +140,7 @@ test('combines legacy lists and history without replacing current settings or du
   })
   assert.deepEqual(mergeLegacyStorage({ ...current, ...patch }, previous), {})
   assert.deepEqual(mergeLegacyStorage({}, previous), previous)
-  assert.throws(() => parseLegacyStorage('{"another_app":true}'), /нет сохранений/)
+  assert.throws(() => parseLegacyStorage('{"another_app":true}'), /Fortune Wheel saves/)
 })
 
 test('commits the last elimination and its winner together', () => {
@@ -387,7 +396,7 @@ test('fails honestly in browser mode when localStorage is unavailable', async ()
     const ok = await store.saveItems({ [KEY_MODE1]: ['A'] })
     assert.equal(ok, false)
     assert.equal(store.getSnapshot().status, 'saveError')
-    assert.match(store.getSnapshot().error, /недоступно/)
+    assert.match(store.getSnapshot().error, /unavailable/)
 
     const imported = await store.importLegacyFile(JSON.stringify({ [KEY_MODE2]: ['X'] }))
     assert.equal(imported, 'unsaved')
@@ -566,5 +575,37 @@ test('Preact applies boolean inert prop (regression for empty-string inert bug)'
   } finally {
     if (prevDocument === undefined) delete globalThis.document
     else globalThis.document = prevDocument
+  }
+})
+
+test('provides complete English and Ukrainian localization without Russian fallback', () => {
+  const { en, uk } = getMessageKeys()
+  assert.deepEqual([...en].sort(), [...uk].sort())
+
+  assert.equal(normalizeLocale('uk-UA'), 'uk')
+  assert.equal(normalizeLocale('en-GB'), 'en')
+  assert.equal(normalizeLocale('ru-RU'), null)
+
+  assert.equal(detectSystemLocale(['uk-UA', 'en-US']), 'uk')
+  assert.equal(detectSystemLocale(['en-US', 'uk-UA']), 'en')
+  assert.equal(detectSystemLocale(['ru-RU']), 'en')
+  assert.equal(detectSystemLocale(['de-DE', 'uk']), 'uk')
+  assert.equal(detectSystemLocale([]), 'en')
+
+  const previous = getLocale()
+  try {
+    setLocale('en')
+    assert.equal(getLocale(), 'en')
+    assert.equal(t('appTitle'), 'Fortune Wheel')
+    assert.deepEqual(getDefaultItems(), ['Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5'])
+    assert.throws(() => normalizeStorage({ [KEY_MODE1]: null }), /Invalid value/)
+
+    setLocale('uk')
+    assert.equal(getLocale(), 'uk')
+    assert.equal(t('appTitle'), 'Колесо Фортуни')
+    assert.deepEqual(getDefaultItems(), ['Пункт 1', 'Пункт 2', 'Пункт 3', 'Пункт 4', 'Пункт 5'])
+    assert.throws(() => normalizeStorage({ [KEY_MODE1]: null }), /Некоректне значення/)
+  } finally {
+    setLocale(previous)
   }
 })

@@ -6,7 +6,7 @@ import Confetti from './Confetti.jsx'
 import WinnerModal from './WinnerModal.jsx'
 import WinnersPanel from './WinnersPanel.jsx'
 import UndoNotice from './UndoNotice.jsx'
-import { DEFAULT_ITEMS } from '../theme.js'
+import useI18n from '../useI18n.js'
 import { saveItems, updateItems } from '../storage.js'
 import { KEY_MODE1, KEY_MODE1_SPINSEC, KEY_MODE1_WINNERS } from '../storageSchema.js'
 import useWheelSpin from '../useWheelSpin.js'
@@ -15,8 +15,9 @@ import useUndo from '../useUndo.js'
 const EMPTY = []
 
 export default function Mode1({ data, onBusyChange }) {
+  const { t, defaultItems } = useI18n()
   const statusId = useId()
-  const items = data[KEY_MODE1] ?? DEFAULT_ITEMS
+  const items = data[KEY_MODE1] ?? defaultItems
   const winners = data[KEY_MODE1_WINNERS] ?? EMPTY
   const spinSec = data[KEY_MODE1_SPINSEC] ?? 7
   const [spinning, setSpinning] = useState(false)
@@ -26,6 +27,7 @@ export default function Mode1({ data, onBusyChange }) {
   const inputRef = useRef(null)
   const restoreFocusRef = useRef(false)
   const dataRef = useRef(data)
+  const defaultItemsRef = useRef(defaultItems)
   const { wheelRef, startSpin } = useWheelSpin()
   const {
     apply: applyUndo,
@@ -37,7 +39,8 @@ export default function Mode1({ data, onBusyChange }) {
 
   useLayoutEffect(() => {
     dataRef.current = data
-  }, [data])
+    defaultItemsRef.current = defaultItems
+  }, [data, defaultItems])
 
   useLayoutEffect(() => {
     if (!restoreFocusRef.current || showResult) return
@@ -53,11 +56,11 @@ export default function Mode1({ data, onBusyChange }) {
 
   const removeItem = useCallback(
     (name) => {
-      const currentItems = dataRef.current[KEY_MODE1] ?? DEFAULT_ITEMS
+      const currentItems = dataRef.current[KEY_MODE1] ?? defaultItemsRef.current
       applyUndo(
         { [KEY_MODE1]: currentItems.filter((item) => item !== name) },
         { [KEY_MODE1]: currentItems },
-        `Удалён пункт «${name}»`,
+        { key: 'undoRemoved', params: { name } },
       )
       setWinner(null)
     },
@@ -102,13 +105,13 @@ export default function Mode1({ data, onBusyChange }) {
       {showResult && <Confetti />}
       {showResult && (
         <WinnerModal
-          title="Победитель"
+          title={t('winnerTitle')}
           winner={winner}
           onClose={closeResult}
           onRemove={handleRemoveWinner}
         />
       )}
-      <section className="wheel-controls" aria-label="Розыгрыш">
+      <section className="wheel-controls" aria-label={t('wheelDrawLabel')}>
         <WheelCanvas ref={wheelRef} items={items} />
         <div className="round-action">
           <button
@@ -119,26 +122,26 @@ export default function Mode1({ data, onBusyChange }) {
             aria-describedby={statusId}
             className="spin-button"
           >
-            {spinning ? 'Вращается…' : 'Крутить!'}
+            {spinning ? t('spinningStatus') : t('spinAction')}
           </button>
           <p id={statusId} className="round-status" role="status">
-            {tooFew ? 'Добавьте минимум два пункта' : `На колесе: ${items.length}`}
+            {tooFew ? t('tooFewItems') : t('onWheelCount', { count: items.length })}
           </p>
         </div>
         <details className="wheel-settings">
-          <summary>Настройки вращения</summary>
+          <summary>{t('spinSettings')}</summary>
           <SpinSlider
-            label="Время вращения"
+            label={t('spinDuration')}
             value={spinSec}
             disabled={spinning}
             onChange={changeSpinSec}
           />
-          <p className="muted">После вращения можно удалить победителя из списка этого режима.</p>
+          <p className="muted">{t('mode1SettingsNote')}</p>
         </details>
       </section>
       <div className="mode-panels">
         <WheelItems
-          title="Список для одного выбора"
+          title={t('mode1ListTitle')}
           items={items}
           highlighted={winner}
           editable={!spinning}

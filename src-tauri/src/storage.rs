@@ -599,7 +599,7 @@ fn read_data(file: &Path) -> Result<Option<StorageData>, AppError> {
     if meta.len() > MAX_STORAGE_FILE_BYTES {
         return Err(AppError::CorruptDataFile {
             path: file.to_path_buf(),
-            reason: AppError::FileTooLarge.to_string(),
+            reason: Box::new(AppError::FileTooLarge),
         });
     }
 
@@ -618,14 +618,14 @@ fn read_data(file: &Path) -> Result<Option<StorageData>, AppError> {
     let parsed: Value =
         serde_json::from_str(stripped).map_err(|err| AppError::CorruptDataFile {
             path: file.to_path_buf(),
-            reason: err.to_string(),
+            reason: Box::new(AppError::Json(err)),
         })?;
 
     StorageData::from_value(parsed)
         .map(Some)
         .map_err(|err| AppError::CorruptDataFile {
             path: file.to_path_buf(),
-            reason: err.to_string(),
+            reason: Box::new(err),
         })
 }
 

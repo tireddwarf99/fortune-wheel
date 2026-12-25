@@ -1,4 +1,5 @@
 import { memo, useId, useState } from 'react'
+import useI18n from '../useI18n.js'
 import ConfirmModal from './ConfirmModal.jsx'
 
 const BacklogPanel = memo(function BacklogPanel({
@@ -9,6 +10,7 @@ const BacklogPanel = memo(function BacklogPanel({
   onMoveAllToList,
   onClear,
 }) {
+  const { t } = useI18n()
   const titleId = useId()
   const [action, setAction] = useState(null)
   const close = () => setAction(null)
@@ -25,7 +27,7 @@ const BacklogPanel = memo(function BacklogPanel({
 
   return (
     <section className="workspace-panel" aria-labelledby={titleId}>
-      <h2 id={titleId}>Отложенные пункты</h2>
+      <h2 id={titleId}>{t('backlogTitle')}</h2>
       {backlog.length > 0 && (
         <div className="panel-actions">
           <button
@@ -34,7 +36,7 @@ const BacklogPanel = memo(function BacklogPanel({
             className="secondary-button"
             onClick={() => setAction('move')}
           >
-            Вернуть все на колесо
+            {t('returnAllToWheel')}
           </button>
           <button
             type="button"
@@ -42,11 +44,11 @@ const BacklogPanel = memo(function BacklogPanel({
             className="text-button"
             onClick={() => setAction('clear')}
           >
-            Очистить отложенные
+            {t('clearBacklog')}
           </button>
         </div>
       )}
-      {backlog.length === 0 && <p className="muted">Пока нет отложенных пунктов</p>}
+      {backlog.length === 0 && <p className="muted">{t('noBacklogYet')}</p>}
       {backlog.length > 0 && (
         <ul className="entry-list">
           {backlog.map((name, index) => (
@@ -56,10 +58,10 @@ const BacklogPanel = memo(function BacklogPanel({
                 type="button"
                 disabled={moveDisabled}
                 className="secondary-button"
-                aria-label={`Вернуть «${name}» на колесо`}
+                aria-label={t('returnItemToWheelAria', { name })}
                 onClick={() => onMoveToList(index)}
               >
-                Вернуть на колесо
+                {t('returnToWheel')}
               </button>
             </li>
           ))}
@@ -67,10 +69,8 @@ const BacklogPanel = memo(function BacklogPanel({
       )}
       {action && (
         <ConfirmModal
-          message={
-            isMove ? 'Вернуть все отложенные пункты на колесо?' : 'Очистить отложенные пункты?'
-          }
-          confirmLabel={isMove ? 'Вернуть все пункты' : 'Очистить отложенные'}
+          message={isMove ? t('returnAllConfirm') : t('clearBacklogConfirm')}
+          confirmLabel={isMove ? t('returnAllConfirmButton') : t('clearBacklog')}
           onCancel={close}
           onConfirm={handleConfirm}
         />

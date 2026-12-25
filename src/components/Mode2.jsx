@@ -8,7 +8,7 @@ import ConfirmModal from './ConfirmModal.jsx'
 import WinnersPanel from './WinnersPanel.jsx'
 import BacklogPanel from './BacklogPanel.jsx'
 import UndoNotice from './UndoNotice.jsx'
-import { DEFAULT_ITEMS } from '../theme.js'
+import useI18n from '../useI18n.js'
 import { saveItems } from '../storage.js'
 import {
   KEY_MODE2,
@@ -28,8 +28,8 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1
 const AUTO_SPIN_DELAY_MS = 350
 const AUTO_SPIN_REDUCED_DELAY_MS = 150
 
-function getActiveItems(data) {
-  const items = data[KEY_MODE2] ?? DEFAULT_ITEMS
+function getActiveItems(data, fallbackItems) {
+  const items = data[KEY_MODE2] ?? fallbackItems
   const removed = data[KEY_MODE2_REMOVED] ?? EMPTY
   const excluded = new Set(removed)
   return items.filter((item) => !excluded.has(item))
@@ -62,10 +62,11 @@ function AutoSpinIcon({ active }) {
 }
 
 export default function Mode2({ data, onBusyChange }) {
+  const { t, defaultItems } = useI18n()
   const pendingId = useId()
   const statusId = useId()
   const nextRoundHintId = useId()
-  const items = data[KEY_MODE2] ?? DEFAULT_ITEMS
+  const items = data[KEY_MODE2] ?? defaultItems
   const removed = data[KEY_MODE2_REMOVED] ?? EMPTY
   const winners = data[KEY_MODE2_WINNERS] ?? EMPTY
   const backlog = data[KEY_MODE2_BACKLOG] ?? EMPTY
@@ -90,6 +91,7 @@ export default function Mode2({ data, onBusyChange }) {
   const inputRef = useRef(null)
   const restoreFocusRef = useRef(false)
   const dataRef = useRef(data)
+  const defaultItemsRef = useRef(defaultItems)
   const onBusyChangeRef = useRef(onBusyChange)
   const { wheelRef, startSpin } = useWheelSpin()
   const {
@@ -108,8 +110,9 @@ export default function Mode2({ data, onBusyChange }) {
 
   useLayoutEffect(() => {
     dataRef.current = data
+    defaultItemsRef.current = defaultItems
     onBusyChangeRef.current = onBusyChange
-  }, [data, onBusyChange])
+  }, [data, defaultItems, onBusyChange])
 
   useEffect(() => {
     onBusyChangeRef.current(busy)
@@ -148,10 +151,11 @@ export default function Mode2({ data, onBusyChange }) {
     countdownRef.current = null
 
     const current = dataRef.current
-    const latestItems = current[KEY_MODE2] ?? DEFAULT_ITEMS
+    const fallback = defaultItemsRef.current
+    const latestItems = current[KEY_MODE2] ?? fallback
     const latestRemoved = current[KEY_MODE2_REMOVED] ?? EMPTY
     const latestWinners = current[KEY_MODE2_WINNERS] ?? EMPTY
-    const latestActive = getActiveItems(current)
+    const latestActive = getActiveItems(current, fallback)
 
     const result = eliminate(latestActive, latestRemoved, latestWinners, name)
     saveItems({ ...result.patch, [KEY_MODE2]: latestItems })
@@ -173,7 +177,7 @@ export default function Mode2({ data, onBusyChange }) {
       autoSpinTimerRef.current = setTimeout(() => {
         autoSpinTimerRef.current = null
         if (!autoSpinRef.current) return
-        const nextActive = getActiveItems(dataRef.current)
+        const nextActive = getActiveItems(dataRef.current, defaultItemsRef.current)
         if (nextActive.length < 2) {
           stopAutoSpin()
           return
@@ -266,11 +270,11 @@ export default function Mode2({ data, onBusyChange }) {
   const removeItem = useCallback(
     (name) => {
       if (!editable) return
-      const currentItems = dataRef.current[KEY_MODE2] ?? DEFAULT_ITEMS
+      const currentItems = dataRef.current[KEY_MODE2] ?? defaultItemsRef.current
       applyUndo(
         { [KEY_MODE2]: currentItems.filter((item) => item !== name) },
         { [KEY_MODE2]: currentItems },
-        `Удалён пункт «${name}»`,
+        { key: 'undoRemoved', params: { name } },
       )
     },
     [editable, applyUndo],
@@ -292,7 +296,7 @@ export default function Mode2({ data, onBusyChange }) {
           [KEY_MODE2_BACKLOG]: appendNames(names, currentBacklog),
         },
         { [KEY_MODE2_WINNERS]: currentWinners, [KEY_MODE2_BACKLOG]: currentBacklog },
-        `Отложен пункт «${names[0]}»`,
+        { key: 'undoDeferred', params: { name: names[0] } },
       )
     },
     [busy, applyUndo],
@@ -302,7 +306,7 @@ export default function Mode2({ data, onBusyChange }) {
     (index) => {
       if (!editable) return
       const current = dataRef.current
-      const currentItems = current[KEY_MODE2] ?? DEFAULT_ITEMS
+      const currentItems = current[KEY_MODE2] ?? defaultItemsRef.current
       const currentBacklog = current[KEY_MODE2_BACKLOG] ?? EMPTY
       if (index !== undefined && !currentBacklog[index]) return
 
@@ -318,7 +322,7 @@ export default function Mode2({ data, onBusyChange }) {
         applyUndo(
           patch,
           { [KEY_MODE2]: currentItems, [KEY_MODE2_BACKLOG]: currentBacklog },
-          `На колесе: «${selected[0]}»`,
+          { key: 'undoReturnedToWheel', params: { name: selected[0] } },
         )
       }
     },
@@ -345,35 +349,37 @@ export default function Mode2({ data, onBusyChange }) {
   }
 
   const actionLabel = selection
-    ? 'Продолжить сейчас'
+    ? t('continueNow')
     : roundComplete
-      ? 'Следующий раунд'
+      ? t('nextRound')
       : spinning
-        ? 'Вращается…'
+        ? t('spinningStatus')
         : autoSpin
-          ? 'Автоспин…'
-          : 'Крутить!'
+          ? t('autoSpinRunning')
+          : t('spinAction')
   const lastRemoved = removed.at(-1)
   const baseStatus = lastRemoved
-    ? `Выбыл «${lastRemoved}». На колесе: ${active.length}`
+    ? t('eliminatedStatus', { name: lastRemoved, count: active.length })
     : tooFew
-      ? 'Добавьте минимум два пункта'
-      : `На колесе: ${active.length}`
-  const statusText = autoSpin ? `Автоспин · ${baseStatus}` : baseStatus
+      ? t('tooFewItems')
+      : t('onWheelCount', { count: active.length })
+  const statusText = autoSpin ? t('autoSpinStatusPrefix', { status: baseStatus }) : baseStatus
 
   return (
     <div className="mode-layout">
       {champion && <Confetti />}
-      {champion && <WinnerModal title="Победитель" winner={champion} onClose={closeChampion} />}
+      {champion && (
+        <WinnerModal title={t('winnerTitle')} winner={champion} onClose={closeChampion} />
+      )}
       {confirmReset && (
         <ConfirmModal
-          message="Вернуть на колесо все выбывшие пункты?"
-          confirmLabel="Начать раунд заново"
+          message={t('restartRoundConfirm')}
+          confirmLabel={t('restartRound')}
           onConfirm={handleConfirmReset}
           onCancel={() => setConfirmReset(false)}
         />
       )}
-      <section className="wheel-controls" aria-label="Розыгрыш на выбывание">
+      <section className="wheel-controls" aria-label={t('eliminationDrawLabel')}>
         <WheelCanvas ref={wheelRef} items={active} />
         <div className="round-action">
           <div className="round-action-buttons">
@@ -402,15 +408,15 @@ export default function Mode2({ data, onBusyChange }) {
                 onClick={toggleAutoSpin}
               >
                 <AutoSpinIcon active={autoSpin} />
-                <span>{autoSpin ? 'Стоп автоспин' : 'Автоспин'}</span>
+                <span>{autoSpin ? t('stopAutoSpin') : t('autoSpin')}</span>
               </button>
             )}
           </div>
           {selection && (
             <p id={pendingId} className="round-status">
-              Выбывает «{selection.name}»{' '}
+              {t('eliminatingItem', { name: selection.name })}{' '}
               <span className="countdown" aria-hidden="true">
-                {selection.seconds} с
+                {t('secondsShort', { seconds: selection.seconds })}
               </span>
             </p>
           )}
@@ -424,45 +430,42 @@ export default function Mode2({ data, onBusyChange }) {
           </p>
           {roundComplete && (
             <p id={nextRoundHintId} className="muted round-note">
-              В следующем раунде выбывшие вернутся на колесо, а победитель будет удалён из списка.
+              {t('nextRoundNote')}
             </p>
           )}
         </div>
         {!busy && roundStarted && (
           <button type="button" className="secondary-button" onClick={() => setConfirmReset(true)}>
-            Начать раунд заново
+            {t('restartRound')}
           </button>
         )}
         <details className="wheel-settings">
-          <summary>Настройки вращения</summary>
+          <summary>{t('spinSettings')}</summary>
           <SpinSlider
-            label="Время вращения"
+            label={t('spinDuration')}
             value={spinSec}
             disabled={busy}
             onChange={changeSpinSec}
           />
           <SpinSlider
-            label="Время до выбытия"
+            label={t('eliminationDelay')}
             value={timer}
             disabled={busy}
             onChange={changeTimer}
           />
-          <p className="muted">
-            После каждого вращения выбывает один пункт. Отсчёт можно завершить кнопкой «Продолжить
-            сейчас», а «Автоспин» будет запускать вращения сам до определения победителя.
-          </p>
+          <p className="muted">{t('mode2SettingsNote')}</p>
         </details>
       </section>
       <div className="mode-panels">
         <WheelItems
-          title="Список на выбывание"
+          title={t('mode2ListTitle')}
           items={items}
           active={active}
           removed={removed}
           highlighted={selectionName}
           editable={editable}
           inputRef={inputRef}
-          editHint={roundStarted ? 'Чтобы изменить список, начните раунд заново.' : null}
+          editHint={roundStarted ? t('mode2EditHint') : null}
           onChange={changeItems}
           onRemove={removeItem}
         />

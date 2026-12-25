@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import useI18n from '../useI18n.js'
 import { flushPendingSaves } from '../storage.js'
 
 const UP_TO_DATE_HIDE_MS = 4000
 
 export default function UpdateNotifier({ disabled, onUpdatingChange }) {
+  const { t } = useI18n()
   const inTauri = isTauri()
   const [version, setVersion] = useState('')
   const [state, setState] = useState('idle')
   const [nextVersion, setNextVersion] = useState('')
   const [percent, setPercent] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
   const checkingRef = useRef(false)
   const installingRef = useRef(false)
   const mountedRef = useRef(true)
@@ -97,7 +99,7 @@ export default function UpdateNotifier({ disabled, onUpdatingChange }) {
     }
     checkingRef.current = true
     setState('checking')
-    setError('')
+    setError(null)
     try {
       const result = await invoke('updater_check')
       if (!mountedRef.current) return
@@ -109,7 +111,8 @@ export default function UpdateNotifier({ disabled, onUpdatingChange }) {
       }
     } catch (err) {
       if (!mountedRef.current) return
-      setError(typeof err === 'string' ? err : err?.message || 'Не удалось проверить обновления.')
+      const text = typeof err === 'string' ? err : err?.message || ''
+      setError(text ? { text } : { key: 'updateCheckError' })
       setState('error')
     } finally {
       checkingRef.current = false
@@ -121,7 +124,7 @@ export default function UpdateNotifier({ disabled, onUpdatingChange }) {
     installingRef.current = true
     setState('downloading')
     setPercent(null)
-    setError('')
+    setError(null)
     try {
       await flushPendingSaves()
       if (!mountedRef.current) return
@@ -129,46 +132,47 @@ export default function UpdateNotifier({ disabled, onUpdatingChange }) {
     } catch (err) {
       if (!mountedRef.current) return
       installingRef.current = false
-      setError(typeof err === 'string' ? err : err?.message || 'Не удалось установить обновление.')
+      const text = typeof err === 'string' ? err : err?.message || ''
+      setError(text ? { text } : { key: 'updateInstallError' })
       setState('error')
     }
   }
+
+  const errorText = error ? (error.text ?? t(error.key)) : ''
 
   return (
     <div className="update-control" role="status" aria-live="polite">
       {state === 'idle' && (
         <button type="button" className="text-button" disabled={disabled} onClick={checkUpdates}>
-          {version ? `v${version} · Обновления` : 'Проверить обновления'}
+          {version ? t('updatesButtonWithVersion', { version }) : t('checkUpdates')}
         </button>
       )}
-      {state === 'checking' && <span className="muted">Проверка обновлений…</span>}
-      {state === 'up-to-date' && (
-        <span className="muted">Актуальная версия{version ? ` (v${version})` : ''}</span>
-      )}
+      {state === 'checking' && <span className="muted">{t('checkingUpdates')}</span>}
+      {state === 'up-to-date' && <span className="muted">{t('upToDate', { version })}</span>}
       {state === 'available' && (
         <>
-          <span className="update-ready">Доступна v{nextVersion}</span>
+          <span className="update-ready">{t('updateAvailable', { version: nextVersion })}</span>
           <button
             type="button"
             className="secondary-button"
             disabled={disabled}
             onClick={installUpdate}
           >
-            Обновить
+            {t('updateNow')}
           </button>
         </>
       )}
       {state === 'downloading' && (
-        <span className="muted">Загрузка обновления{percent !== null ? `… ${percent}%` : '…'}</span>
+        <span className="muted">{t('downloadingUpdate', { percent })}</span>
       )}
-      {state === 'installing' && <span className="muted">Установка и перезапуск…</span>}
+      {state === 'installing' && <span className="muted">{t('installingUpdate')}</span>}
       {state === 'error' && (
         <>
-          <span className="update-error" title={error}>
-            {error}
+          <span className="update-error" title={errorText}>
+            {errorText}
           </span>
           <button type="button" className="text-button" disabled={disabled} onClick={checkUpdates}>
-            Повторить
+            {t('retry')}
           </button>
         </>
       )}

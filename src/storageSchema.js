@@ -1,3 +1,5 @@
+import { t } from './i18n.js'
+
 export const KEY_MODE1 = 'fortune_mode1_items'
 export const KEY_MODE1_WINNERS = 'fortune_mode1_winners'
 export const KEY_MODE1_SPINSEC = 'fortune_mode1_spinsec'
@@ -73,7 +75,7 @@ export function parseWholeSeconds(value) {
 
 export function normalizeStorage(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('Некорректный формат файла данных.')
+    throw new Error(t('errInvalidDataFormat'))
   }
 
   const result = {}
@@ -84,7 +86,7 @@ export function normalizeStorage(data) {
     if (DURATION_KEYS.includes(key)) {
       const duration = parseWholeSeconds(value)
       if (duration === null) {
-        throw new Error(`Некорректное значение: ${key}`)
+        throw new Error(t('errInvalidValue', { key }))
       }
       result[key] = Math.max(1, duration)
     } else if (NAMES_KEYS.includes(key) && Array.isArray(value) && value.every(isName)) {
@@ -110,7 +112,7 @@ export function normalizeStorage(data) {
       )
       result[key] = isClean ? value : value.map(({ name, date }) => ({ name: name.trim(), date }))
     } else {
-      throw new Error(`Некорректное значение: ${key}`)
+      throw new Error(t('errInvalidValue', { key }))
     }
   }
 
@@ -132,7 +134,7 @@ export function normalizeStorage(data) {
 export function parseLegacyStorage(contents) {
   const data = normalizeStorage(JSON.parse(contents.replace(/^\uFEFF/, '')))
   if (!STORAGE_KEYS.some((key) => Object.hasOwn(data, key))) {
-    throw new Error('В файле нет сохранений Колеса Фортуны.')
+    throw new Error(t('errNoFortuneData'))
   }
   return data
 }

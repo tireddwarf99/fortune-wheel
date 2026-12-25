@@ -1,7 +1,9 @@
 import { useId } from 'react'
+import useI18n from '../useI18n.js'
 import Modal from './Modal.jsx'
 
 export default function WinnerModal({ winner, title, onClose, onRemove }) {
+  const { t } = useI18n()
   const winnerId = useId()
 
   return (
@@ -11,11 +13,11 @@ export default function WinnerModal({ winner, title, onClose, onRemove }) {
       </p>
       <div className="modal-actions">
         <button type="button" autoFocus className="secondary-button" onClick={onClose}>
-          Закрыть
+          {t('close')}
         </button>
         {onRemove && (
           <button type="button" className="secondary-button" onClick={onRemove}>
-            Удалить из списка
+            {t('removeFromList')}
           </button>
         )}
       </div>

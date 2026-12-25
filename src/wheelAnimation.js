@@ -1,10 +1,12 @@
+import { t } from './i18n.js'
+
 export const TWO_PI = Math.PI * 2
 const PREFERRED_TURNS_PER_SECOND = 2.2
 
 export function chooseIndex(count, random = globalThis.crypto) {
   const range = 2 ** 32
   if (!Number.isInteger(count) || count < 1 || count > range) {
-    throw new RangeError('Недопустимое число пунктов.')
+    throw new RangeError(t('errInvalidItemCount'))
   }
   const limit = range - (range % count)
   const buffer = new Uint32Array(1)

@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { t } from './i18n.js'
 import {
   KEY_MODE2,
   KEY_MODE2_REMOVED,
@@ -170,7 +171,7 @@ export function createStorage(bridgeOverride) {
     publish({ data: null, status: 'loading', error: '' })
     try {
       const bridge = getBridge()
-      if (!bridge) throw new Error('Хранилище недоступно.')
+      if (!bridge) throw new Error(t('errStorageUnavailable'))
       const result = await bridge.chooseLegacy(source)
       publish({
         data: normalizeStorage(result.data),
@@ -239,7 +240,7 @@ export function createStorage(bridgeOverride) {
         } else {
           const storage = getBrowserStorage()
           if (!storage) {
-            throw new Error('Локальное хранилище браузера недоступно.')
+            throw new Error(t('errBrowserStorageUnavailable'))
           }
           storage.setItem(BROWSER_KEY, JSON.stringify(snapshotData))
         }

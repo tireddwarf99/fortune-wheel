@@ -1,7 +1,7 @@
 {
   "name": "fortune-wheel",
   "version": "1.4.3",
-  "description": "Колесо Фортуны для случайного выбора и розыгрышей на выбывание",
+  "description": "Fortune Wheel for random selection and elimination draws",
   "type": "module",
   "scripts": {
     "dev": "vite",

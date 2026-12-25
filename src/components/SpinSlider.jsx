@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import useI18n from '../useI18n.js'
 import { registerBeforeCloseFlush } from '../storage.js'
 import { parseWholeSeconds } from '../storageSchema.js'
 
@@ -6,11 +7,12 @@ const DEFAULT_SLIDER_MAX = 30
 const SLIDER_DEBOUNCE_MS = 250
 
 const SpinSlider = memo(function SpinSlider({ label, value, onChange, disabled }) {
+  const { t } = useI18n()
   const id = useId()
   const errorId = `${id}-error`
   const [draft, setDraft] = useState(null)
   const [dragValue, setDragValue] = useState(null)
-  const [error, setError] = useState('')
+  const [hasError, setHasError] = useState(false)
   const [sliderMax, setSliderMax] = useState(DEFAULT_SLIDER_MAX)
   const [prevDisabled, setPrevDisabled] = useState(disabled)
   const pendingValueRef = useRef(null)
@@ -25,7 +27,7 @@ const SpinSlider = memo(function SpinSlider({ label, value, onChange, disabled }
     if (disabled) {
       setDragValue(null)
       setDraft(null)
-      setError('')
+      setHasError(false)
     }
   }
 
@@ -90,11 +92,11 @@ const SpinSlider = memo(function SpinSlider({ label, value, onChange, disabled }
 
     const seconds = parseWholeSeconds(draft)
     if (seconds === null || seconds < 1) {
-      setError('Введите целое число секунд от 1.')
+      setHasError(true)
       return
     }
 
-    setError('')
+    setHasError(false)
     setSliderMax(Math.max(DEFAULT_SLIDER_MAX, seconds))
     if (seconds !== value) onChange(seconds)
   }
@@ -103,7 +105,7 @@ const SpinSlider = memo(function SpinSlider({ label, value, onChange, disabled }
     const next = Number(event.target.value)
     setSliderMax(max)
     setDraft(null)
-    setError('')
+    setHasError(false)
     setDragValue(next)
     pendingValueRef.current = next
     clearTimeout(timerRef.current)
@@ -121,22 +123,22 @@ const SpinSlider = memo(function SpinSlider({ label, value, onChange, disabled }
             inputMode="numeric"
             value={draft ?? activeValue}
             disabled={disabled}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? errorId : undefined}
+            aria-invalid={hasError}
+            aria-describedby={hasError ? errorId : undefined}
             onChange={(event) => {
               setDraft(event.target.value)
-              setError('')
+              setHasError(false)
             }}
             onBlur={commit}
             onKeyDown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur()
               if (event.key === 'Escape') {
                 setDraft(null)
-                setError('')
+                setHasError(false)
               }
             }}
           />
-          <span aria-hidden="true">с</span>
+          <span aria-hidden="true">{t('secondsUnit')}</span>
         </div>
       </div>
       <input
@@ -146,8 +148,8 @@ const SpinSlider = memo(function SpinSlider({ label, value, onChange, disabled }
         step={1}
         value={activeValue}
         disabled={disabled}
-        aria-label={`${label} (ползунок)`}
-        aria-valuetext={`${activeValue} с`}
+        aria-label={t('sliderAria', { label })}
+        aria-valuetext={t('secondsShort', { seconds: activeValue })}
         onChange={moveSlider}
         onPointerUp={flushSlider}
         onPointerCancel={flushSlider}
@@ -156,12 +158,12 @@ const SpinSlider = memo(function SpinSlider({ label, value, onChange, disabled }
         style={{ '--val': `${((activeValue - 1) / (max - 1)) * 100}%` }}
       />
       <div aria-hidden="true" className="slider-limits">
-        <span>1 с</span>
-        <span>{max} с</span>
+        <span>{t('secondsShort', { seconds: 1 })}</span>
+        <span>{t('secondsShort', { seconds: max })}</span>
       </div>
-      {error && (
+      {hasError && (
         <p id={errorId} className="input-error" role="alert">
-          {error}
+          {t('sliderError')}
         </p>
       )}
     </div>

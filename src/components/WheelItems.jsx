@@ -1,4 +1,5 @@
 import { memo, useId, useMemo, useState } from 'react'
+import useI18n from '../useI18n.js'
 import { appendNames } from '../storageSchema.js'
 import { COLORS } from '../theme.js'
 import ConfirmModal from './ConfirmModal.jsx'
@@ -6,10 +7,11 @@ import ConfirmModal from './ConfirmModal.jsx'
 const EMPTY = []
 
 function AddItemForm({ editable, inputRef, onAdd }) {
+  const { t } = useI18n()
   const [input, setInput] = useState('')
   const [bulkText, setBulkText] = useState('')
   const [showBulk, setShowBulk] = useState(false)
-  const [error, setError] = useState('')
+  const [errorKey, setErrorKey] = useState('')
 
   function submit(event, bulk) {
     event.preventDefault()
@@ -18,7 +20,7 @@ function AddItemForm({ editable, inputRef, onAdd }) {
       .map((value) => value.trim())
       .filter(Boolean)
     const result = onAdd(names, bulk, input)
-    setError(result.error)
+    setErrorKey(result.errorKey)
     if (!result.added) return
     if (bulk) {
       setBulkText('')
@@ -35,18 +37,18 @@ function AddItemForm({ editable, inputRef, onAdd }) {
         <form className="add-item" onSubmit={(event) => submit(event, false)}>
           <input
             ref={inputRef}
-            aria-label="Название нового пункта"
+            aria-label={t('newItemAria')}
             value={input}
-            placeholder="Новый пункт…"
+            placeholder={t('newItemPlaceholder')}
             onChange={(event) => {
               setInput(event.target.value)
-              setError('')
+              setErrorKey('')
             }}
           />
           <button
             type="submit"
-            aria-label="Добавить пункт"
-            title="Добавить пункт"
+            aria-label={t('addItem')}
+            title={t('addItem')}
             className="icon-button add-button"
           >
             <span aria-hidden="true" className="icon-plus" />
@@ -58,32 +60,32 @@ function AddItemForm({ editable, inputRef, onAdd }) {
           aria-expanded={showBulk}
           onClick={() => {
             setShowBulk(!showBulk)
-            setError('')
+            setErrorKey('')
           }}
         >
-          {showBulk ? 'Скрыть поле' : 'Вставить список'}
+          {showBulk ? t('hideField') : t('pasteList')}
         </button>
         {showBulk && (
           <form className="bulk-form" onSubmit={(event) => submit(event, true)}>
             <textarea
-              aria-label="Список новых пунктов"
-              placeholder="Каждый пункт с новой строки"
+              aria-label={t('bulkListAria')}
+              placeholder={t('bulkListPlaceholder')}
               rows={4}
               value={bulkText}
               onChange={(event) => {
                 setBulkText(event.target.value)
-                setError('')
+                setErrorKey('')
               }}
             />
             <button type="submit" className="secondary-button">
-              Добавить пункты
+              {t('addItemsButton')}
             </button>
           </form>
         )}
       </fieldset>
-      {error && (
+      {errorKey && (
         <p className="input-error" role="alert">
-          {error}
+          {t(errorKey)}
         </p>
       )}
     </>
@@ -102,9 +104,10 @@ const WheelItems = memo(function WheelItems({
   onChange,
   onRemove,
 }) {
+  const { t } = useI18n()
   const titleId = useId()
   const [confirmClear, setConfirmClear] = useState(false)
-  const [importStatus, setImportStatus] = useState('')
+  const [importCounts, setImportCounts] = useState(null)
   const [search, setSearch] = useState('')
   const term = search.trim().toLocaleLowerCase()
   const rows = useMemo(() => {
@@ -115,28 +118,24 @@ const WheelItems = memo(function WheelItems({
   function handleAdd(names, bulk, rawInput) {
     const next = appendNames(items, names)
     const added = next.length - items.length
-    let error = ''
+    let errorKey = ''
 
     if (bulk && names.length) {
-      setImportStatus(`Добавлено: ${added}. Пропущено повторов: ${names.length - added}.`)
+      setImportCounts({ added, skipped: names.length - added })
     } else if (!added) {
-      error = bulk
-        ? 'Вставьте хотя бы один пункт.'
-        : rawInput.trim()
-          ? 'Такой пункт уже есть.'
-          : 'Введите название пункта.'
+      errorKey = bulk ? 'errorPasteOne' : rawInput.trim() ? 'errorDuplicateItem' : 'errorEnterItem'
     } else {
-      setImportStatus('')
+      setImportCounts(null)
     }
 
     if (added) onChange(next)
-    return { added, error }
+    return { added, errorKey }
   }
 
   function handleConfirmClear() {
     onChange([])
     setConfirmClear(false)
-    setImportStatus('')
+    setImportCounts(null)
     setSearch('')
   }
 
@@ -146,23 +145,25 @@ const WheelItems = memo(function WheelItems({
       {editHint && <p className="panel-note muted">{editHint}</p>}
       <AddItemForm editable={editable} inputRef={inputRef} onAdd={handleAdd} />
       <p className="panel-note import-status" role="status">
-        {importStatus}
+        {importCounts ? t('bulkImportStatus', importCounts) : ''}
       </p>
       {(active.length >= 12 || search) && (
         <label className="roster-search">
-          <span>Поиск по списку</span>
+          <span>{t('searchList')}</span>
           <input
             type="search"
-            placeholder="Название пункта"
+            placeholder={t('searchPlaceholder')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
       )}
-      {active.length === 0 && <p className="panel-note muted">Список пуст</p>}
-      {active.length > 0 && rows.length === 0 && <p className="panel-note muted">Совпадений нет</p>}
+      {active.length === 0 && <p className="panel-note muted">{t('listEmpty')}</p>}
+      {active.length > 0 && rows.length === 0 && (
+        <p className="panel-note muted">{t('noMatches')}</p>
+      )}
       {rows.length > 0 && (
-        <ul className="item-list" aria-label="Пункты на колесе">
+        <ul className="item-list" aria-label={t('itemsOnWheelAria')}>
           {rows.map(({ item, index }) => (
             <li
               key={item}
@@ -178,8 +179,8 @@ const WheelItems = memo(function WheelItems({
               <button
                 type="button"
                 disabled={!editable}
-                aria-label={`Удалить пункт «${item}»`}
-                title={`Удалить «${item}»`}
+                aria-label={t('removeItemAria', { name: item })}
+                title={t('removeItemTitle', { name: item })}
                 onClick={() => onRemove(item)}
                 className="icon-button remove-button"
               >
@@ -191,7 +192,9 @@ const WheelItems = memo(function WheelItems({
       )}
       <div className="items-footer">
         <span className="muted">
-          {term ? `Найдено: ${rows.length} из ${active.length}` : `В списке: ${active.length}`}
+          {term
+            ? t('foundCount', { shown: rows.length, total: active.length })
+            : t('listCount', { count: active.length })}
         </span>
         {items.length > 0 && (
           <button
@@ -200,14 +203,14 @@ const WheelItems = memo(function WheelItems({
             disabled={!editable}
             onClick={() => setConfirmClear(true)}
           >
-            Очистить список
+            {t('clearList')}
           </button>
         )}
       </div>
       {removed.length > 0 && (
         <details className="removed-items muted">
-          <summary>Выбывшие ({removed.length})</summary>
-          <ul className="item-list" aria-label="Выбывшие пункты">
+          <summary>{t('eliminatedSummary', { count: removed.length })}</summary>
+          <ul className="item-list" aria-label={t('eliminatedItemsAria')}>
             {[...removed].reverse().map((item) => (
               <li key={item} className="item-name">
                 {item}
@@ -218,8 +221,8 @@ const WheelItems = memo(function WheelItems({
       )}
       {confirmClear && (
         <ConfirmModal
-          message="Очистить весь список?"
-          confirmLabel="Очистить список"
+          message={t('clearListConfirm')}
+          confirmLabel={t('clearList')}
           onConfirm={handleConfirmClear}
           onCancel={() => setConfirmClear(false)}
         />

@@ -20,5 +20,3 @@ export const SURFACE = '#161927'
 export const BORDER = '#2A2D45'
 export const GOLD = '#F5C542'
 export const MUTED = '#A9AEC8'
-
-export const DEFAULT_ITEMS = ['Пункт 1', 'Пункт 2', 'Пункт 3', 'Пункт 4', 'Пункт 5']

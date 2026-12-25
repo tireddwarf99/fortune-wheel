@@ -131,26 +131,25 @@ struct UpdateProgress {
 }
 
 fn map_updater_error(err: UpdaterError) -> AppError {
-    let message = match &err {
+    match &err {
         UpdaterError::Reqwest(req_err) => {
             if req_err
                 .status()
                 .is_some_and(|status| status.as_u16() == 404)
             {
-                "Релиз с файлом обновлений ещё не опубликован на GitHub.".to_owned()
+                AppError::UpdaterReleaseNotFound
             } else if req_err.is_connect() || req_err.is_timeout() {
-                "Нет подключения к интернету.".to_owned()
+                AppError::UpdaterNoInternet
             } else {
-                err.to_string()
+                AppError::Updater(err.to_string())
             }
         }
-        UpdaterError::Network(_) => "Нет подключения к интернету.".to_owned(),
+        UpdaterError::Network(_) => AppError::UpdaterNoInternet,
         UpdaterError::Minisign(_) | UpdaterError::SignatureUtf8(_) | UpdaterError::Base64(_) => {
-            "Не удалось проверить подпись обновления.".to_owned()
+            AppError::UpdaterSignatureInvalid
         }
-        _ => err.to_string(),
-    };
-    AppError::Updater(message)
+        _ => AppError::Updater(err.to_string()),
+    }
 }
 
 async fn ensure_storage_saved(storage: &Arc<AppStorageState>) -> Result<(), AppError> {
@@ -163,9 +162,7 @@ async fn ensure_storage_saved(storage: &Arc<AppStorageState>) -> Result<(), AppE
     .map_err(|err| AppError::TaskJoin(err.to_string()))?;
 
     if has_unsaved {
-        return Err(AppError::Updater(
-            "Есть несохранённые изменения. Повторите сохранение перед обновлением.".to_owned(),
-        ));
+        return Err(AppError::UpdaterUnsavedChanges);
     }
     Ok(())
 }

@@ -1,4 +1,5 @@
 mod error;
+mod i18n;
 mod storage;
 mod updater;
 
@@ -9,12 +10,18 @@ use storage::{
     storage_ack_close, storage_choose_legacy, storage_load, storage_save, AppStorageState,
     CloseAction, CloseFinishAction,
 };
-use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow, Window, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use updater::{updater_check, updater_get_version, updater_install, PendingUpdate};
 
 const CLOSE_ACK_TIMEOUT: Duration = Duration::from_millis(300);
 const CLOSE_FLUSH_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[tauri::command]
+fn set_locale(window: WebviewWindow, locale: String) {
+    let resolved = i18n::set_current_locale(&locale);
+    let _ = window.set_title(resolved.app_title());
+}
 
 fn focus_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -25,14 +32,15 @@ fn focus_main_window(app: &AppHandle) {
 
 fn confirm_close_without_save(window: &Window, state: Arc<AppStorageState>) {
     let win = window.clone();
+    let locale = i18n::current_locale();
     window
         .dialog()
-        .message("Последнее сохранение завершилось ошибкой.\n\nЕсли закрыть приложение сейчас, несохранённые изменения будут потеряны.")
-        .title("Несохранённые изменения")
+        .message(locale.unsaved_message())
+        .title(locale.unsaved_title())
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
-            "Закрыть без сохранения".into(),
-            "Остаться".into(),
+            locale.close_without_saving().into(),
+            locale.stay_button().into(),
         ))
         .show(move |close_without_save| {
             if state.resolve_confirm_close(close_without_save) {
@@ -85,6 +93,7 @@ pub fn run() {
             focus_main_window(app);
         }))
         .invoke_handler(tauri::generate_handler![
+            set_locale,
             storage_load,
             storage_choose_legacy,
             storage_save,

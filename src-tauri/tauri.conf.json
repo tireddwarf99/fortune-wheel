@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Колесо Фортуны",
+        "title": "Fortune Wheel",
         "width": 1200,
         "height": 800,
         "minWidth": 560,
@@ -37,7 +37,7 @@
         "type": "downloadBootstrapper"
       },
       "nsis": {
-        "languages": ["Russian", "English"],
+        "languages": ["English", "Ukrainian"],
         "displayLanguageSelector": false,
         "installMode": "currentUser",
         "compression": "lzma"

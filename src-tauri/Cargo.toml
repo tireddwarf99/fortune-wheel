@@ -1,7 +1,7 @@
 [package]
 name = "fortune-wheel"
 version = "1.4.3"
-description = "Колесо Фортуны для случайного выбора и розыгрышей на выбывание"
+description = "Fortune Wheel for random selection and elimination draws"
 edition = "2021"
 
 [lib]
